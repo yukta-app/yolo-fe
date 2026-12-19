@@ -1,0 +1,485 @@
+import { ArrowRight, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+
+import { entriesForSection } from "@/lib/cms/public";
+import { addInquiry, mutate, newId, persistInquiry } from "@/lib/cms/store";
+import type { Entry, FormFieldDef, ModuleDef, Section } from "@/lib/cms/types";
+import { cn } from "@/lib/utils";
+
+import { CARD_CLASS, HEADING_CLASS, SPACING_CLASS, SiteLink, buttonClass, formatDate, money, useSite } from "./context";
+
+const CONTAINER = "mx-auto w-full max-w-6xl px-5 @3xl:px-8";
+
+const DEFAULT_FORM_FIELDS: FormFieldDef[] = [
+  { id: "name", label: "Name", type: "text", required: true, options: [] },
+  { id: "email", label: "Email", type: "email", required: true, options: [] },
+  { id: "message", label: "Message", type: "longtext", required: true, options: [] },
+];
+
+function Heading({ section, className }: { section: Section; className?: string }) {
+  const { template } = useSite();
+  const { eyebrow, title, subtitle } = section.props;
+  if (!eyebrow && !title && !subtitle) return null;
+  const center = template.kit.align === "center";
+  return (
+    <div className={cn("mb-10 max-w-2xl", center && "mx-auto text-center", className)}>
+      {eyebrow ? <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-site-primary">{eyebrow}</p> : null}
+      {title ? <h2 className={cn(HEADING_CLASS[template.kit.heading], "text-3xl @3xl:text-4xl")}>{title}</h2> : null}
+      {subtitle ? <p className="mt-3 text-base leading-relaxed text-site-soft">{subtitle}</p> : null}
+    </div>
+  );
+}
+
+function SectionButton({ section, className }: { section: Section; className?: string }) {
+  const { site } = useSite();
+  const label = section.props["buttonLabel"];
+  if (!label) return null;
+  return (
+    <SiteLink slug={section.props["buttonHref"] ?? "contact"} className={cn(buttonClass(site.theme), className)}>
+      {label}
+      <ArrowRight className="size-4" />
+    </SiteLink>
+  );
+}
+
+function Paragraphs({ text, className }: { text: string; className?: string }) {
+  return (
+    <div className={cn("space-y-4 leading-relaxed text-site-soft", className)}>
+      {text.split("\n\n").map((p) => (
+        <p key={p.slice(0, 40)}>{p}</p>
+      ))}
+    </div>
+  );
+}
+
+function Hero({ section, first }: { section: Section; first: boolean }) {
+  const { template, site } = useSite();
+  const { eyebrow, title, subtitle, image } = section.props;
+  const h = HEADING_CLASS[template.kit.heading];
+  const big = template.kit.heading === "display" || template.kit.heading === "uppercase";
+  const titleSize = big ? "text-5xl @3xl:text-7xl leading-[0.98]" : "text-4xl @3xl:text-6xl leading-[1.05]";
+  const center = template.kit.align === "center";
+  const img = image ? (
+    <img src={image} alt="" loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : "auto"} className="size-full object-cover" />
+  ) : null;
+  const copy = (
+    <>
+      {eyebrow ? <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-site-primary">{eyebrow}</p> : null}
+      <h1 className={cn(h, titleSize)}>{title}</h1>
+      {subtitle ? <p className="mt-5 max-w-xl text-lg leading-relaxed text-site-soft">{subtitle}</p> : null}
+      <SectionButton section={section} className="mt-8" />
+    </>
+  );
+
+  if (section.variant === "overlay" && img) {
+    return (
+      <div className="site-tone site-tone-image relative flex min-h-[520px] items-end overflow-hidden bg-site-bg text-site-fg @3xl:min-h-[640px] @3xl:items-center">
+        <div className="absolute inset-0">{img}</div>
+        <div className={cn("absolute inset-0", center ? "bg-site-bg/55" : "bg-linear-to-r from-site-bg/85 via-site-bg/55 to-site-bg/10")} />
+        <div className={cn(CONTAINER, "relative py-16")}>
+          <div className={cn("max-w-2xl", center && "mx-auto flex flex-col items-center text-center")}>{copy}</div>
+        </div>
+      </div>
+    );
+  }
+  if (section.variant === "split" && img) {
+    return (
+      <div className={cn(CONTAINER, "grid items-center gap-10 py-14 @3xl:grid-cols-2 @3xl:py-24")}>
+        <div>{copy}</div>
+        <div className="aspect-[4/3] overflow-hidden rounded-(--site-radius) shadow-site">{img}</div>
+      </div>
+    );
+  }
+  return (
+    <div className={cn(CONTAINER, SPACING_CLASS[site.theme.spacing])}>
+      <div className="mx-auto flex max-w-3xl flex-col items-center text-center">{copy}</div>
+      {img ? <div className="mt-12 aspect-[21/9] overflow-hidden rounded-(--site-radius)">{img}</div> : null}
+    </div>
+  );
+}
+
+function ImageText({ section }: { section: Section }) {
+  const { template } = useSite();
+  const { eyebrow, title, body, image } = section.props;
+  const left = section.variant === "image-left";
+  return (
+    <div className={cn("grid items-center gap-10", image && "@3xl:grid-cols-2 @3xl:gap-16")}>
+      {image ? (
+        <div className={cn("aspect-[4/3] overflow-hidden rounded-(--site-radius)", !left && "@3xl:order-2")}>
+          <img src={image} alt="" loading="lazy" className="size-full object-cover" />
+        </div>
+      ) : null}
+      <div className={cn(!image && "max-w-3xl")}>
+        {eyebrow ? <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-site-primary">{eyebrow}</p> : null}
+        <h2 className={cn(HEADING_CLASS[template.kit.heading], "text-3xl @3xl:text-4xl")}>{title}</h2>
+        <Paragraphs text={body ?? ""} className="mt-5" />
+        <SectionButton section={section} className="mt-7" />
+      </div>
+    </div>
+  );
+}
+
+function Stats({ section }: { section: Section }) {
+  const { template } = useSite();
+  return (
+    <div className="grid grid-cols-2 gap-8 @3xl:grid-cols-4">
+      {section.items.map((item) => (
+        <div key={item.text} className={cn(template.kit.align === "center" && "text-center")}>
+          <p className={cn(HEADING_CLASS[template.kit.heading], "text-4xl text-site-primary @3xl:text-5xl")}>{item.title}</p>
+          <p className="mt-2 text-sm text-site-soft">{item.text}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Features({ section }: { section: Section }) {
+  const { template } = useSite();
+  return (
+    <>
+      <Heading section={section} />
+      <div className="grid gap-6 @3xl:grid-cols-3">
+        {section.items.map((item, i) => (
+          <div key={item.title} className={cn(CARD_CLASS[template.kit.card], "rounded-(--site-radius) p-7")}>
+            <p className="text-sm font-semibold text-site-primary">{String(i + 1).padStart(2, "0")}</p>
+            <h3 className={cn(HEADING_CLASS[template.kit.heading], "mt-3 text-xl")}>{item.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-site-soft">{item.text}</p>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Faq({ section }: { section: Section }) {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <Heading section={section} />
+      <div className="divide-y divide-site-border border-y border-site-border">
+        {section.items.map((item) => (
+          <details key={item.title} className="group py-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+              {item.title}
+              <span className="text-xl text-site-primary transition group-open:rotate-45">+</span>
+            </summary>
+            <p className="mt-3 leading-relaxed text-site-soft">{item.text}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Cta({ section }: { section: Section }) {
+  const { template } = useSite();
+  const inner = (
+    <div className="flex flex-col items-start justify-between gap-6 @3xl:flex-row @3xl:items-center">
+      <div className="max-w-2xl">
+        <h2 className={cn(HEADING_CLASS[template.kit.heading], "text-3xl @3xl:text-4xl")}>{section.props["title"]}</h2>
+        {section.props["subtitle"] ? <p className="mt-3 text-site-soft">{section.props["subtitle"]}</p> : null}
+      </div>
+      <SectionButton section={section} className="shrink-0" />
+    </div>
+  );
+  if (section.variant === "boxed") {
+    return <div className="rounded-(--site-radius) border border-site-border p-8 @3xl:p-12">{inner}</div>;
+  }
+  return inner;
+}
+
+function Contact({ section }: { section: Section }) {
+  const { site, mode, state } = useSite();
+  const [sent, setSent] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
+  const form = state.forms.find((f) => f.siteId === site.id && (f.slug === (section.props["formSlug"] ?? "contact") || f.id === (section.props["formId"] ?? ""))) ?? state.forms.find((f) => f.siteId === site.id && f.enabled);
+  const fieldCls = "w-full rounded-(--site-radius) border border-site-border bg-site-bg px-4 py-3 text-sm outline-hidden focus:border-site-primary";
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (honeypot) return;
+    if (mode === "preview") { toast("Preview mode", { description: "Form submission is disabled in preview." }); return; }
+    const fd = new FormData(e.currentTarget);
+    const data: Record<string, string> = {};
+    for (const [k, v] of fd.entries()) { if (k !== "website") data[k] = typeof v === "string" ? v : v.name; }
+    const name = data["name"] ?? data["Name"] ?? Object.values(data)[0] ?? "Visitor";
+    const email = data["email"] ?? data["Email"] ?? "";
+    const message = data["message"] ?? data["Message"] ?? Object.values(data).slice(-1)[0] ?? "";
+    const inquiry = { id: newId(), siteId: site.id, formId: form?.id ?? "contact", form: form?.name ?? "Contact Form", name, email, message, data, at: new Date().toISOString().slice(0, 10) };
+    mutate((s) => addInquiry(s, inquiry));
+    persistInquiry(inquiry);
+    setSent(true);
+    e.currentTarget.reset();
+    toast.success("Message received");
+  };
+  const details = [
+    { icon: MapPin, text: site.address },
+    { icon: Phone, text: site.phone },
+    { icon: Mail, text: site.email },
+    { icon: Clock, text: site.hours },
+  ];
+  const fields = form?.fields ?? DEFAULT_FORM_FIELDS;
+  return (
+    <div className="grid gap-12 @3xl:grid-cols-2">
+      <div>
+        <Heading section={section} className="mx-0 mb-8 text-left" />
+        <ul className="space-y-4">
+          {details.map(({ icon: I, text }) => (
+            <li key={text} className="flex items-start gap-3 text-site-soft">
+              <I className="mt-0.5 size-5 shrink-0 text-site-primary" />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <form onSubmit={submit} className="space-y-4">
+        <input tabIndex={-1} autoComplete="off" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="hidden" aria-hidden="true" />
+        {fields.map((f) => (
+          <label key={f.id} className="block text-sm font-medium">
+            {f.label}{f.required ? " *" : ""}
+            {f.type === "longtext" ? (
+              <textarea required={f.required} name={f.label.toLowerCase()} rows={5} className={cn(fieldCls, "mt-1.5")} />
+            ) : f.type === "select" ? (
+              <select required={f.required} name={f.label.toLowerCase()} className={cn(fieldCls, "mt-1.5")}>
+                <option value="">Select</option>
+                {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input required={f.required} type={f.type === "phone" ? "tel" : f.type} name={f.label.toLowerCase()} className={cn(fieldCls, "mt-1.5")} />
+            )}
+          </label>
+        ))}
+        <button type="submit" className={buttonClass(site.theme)}>
+          {sent ? (form?.successMessage ?? "Thank you") : (form?.submitLabel ?? "Send message")}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+// ---- Collections: sections that show a content module's published entries ----
+
+function str(entry: Entry, ...keys: string[]): string {
+  for (const k of keys) {
+    const v = entry.data[k];
+    if (typeof v === "string" && v) return v;
+  }
+  return "";
+}
+
+function metaOf(entry: Entry): string {
+  const price = entry.data["price"] ?? entry.data["amount"];
+  if (typeof price === "number") return money(price);
+  const date = str(entry, "date");
+  return date ? formatDate(date) : "";
+}
+
+function CollectionButton({ section }: { section: Section }) {
+  if (!section.props["buttonLabel"]) return null;
+  return (
+    <div className="mt-10">
+      <SectionButton section={section} />
+    </div>
+  );
+}
+
+function Cards({ items }: { items: Entry[] }) {
+  const { template } = useSite();
+  const h = HEADING_CLASS[template.kit.heading];
+  return (
+    <div className="grid gap-6 @xl:grid-cols-2 @4xl:grid-cols-3">
+      {items.map((en) => {
+        const image = str(en, "image");
+        const meta = metaOf(en);
+        const sub = str(en, "role", "client", "category", "author", "location", "duration");
+        return (
+          <article key={en.id} className={cn(CARD_CLASS[template.kit.card], "flex flex-col overflow-hidden rounded-(--site-radius)")}>
+            {image ? <img src={image} alt={str(en, "title")} loading="lazy" className="aspect-[4/3] w-full object-cover" /> : null}
+            <div className="flex flex-1 flex-col p-6">
+              {meta || sub ? (
+                <p className="mb-2 flex flex-wrap items-center gap-x-2 text-xs font-semibold uppercase tracking-wider text-site-primary">
+                  {meta ? <span>{meta}</span> : null}
+                  {meta && sub ? <span className="text-site-border">/</span> : null}
+                  {sub ? <span>{sub}</span> : null}
+                </p>
+              ) : null}
+              <h3 className={cn(h, "text-xl")}>{str(en, "title")}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-site-soft">{str(en, "excerpt", "body")}</p>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function List({ items }: { items: Entry[] }) {
+  const { template } = useSite();
+  return (
+    <div className="divide-y divide-site-border border-y border-site-border">
+      {items.map((en) => {
+        const date = str(en, "date");
+        const [day = "", month = ""] = date ? formatDate(date).split(" ") : [];
+        const side = str(en, "hours", "category", "location");
+        return (
+          <article key={en.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1 py-5 @3xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:items-center">
+            {date ? (
+              <div className="flex size-14 flex-col items-center justify-center rounded-(--site-radius) bg-site-primary text-site-on-primary">
+                <span className="text-lg font-bold leading-none">{day}</span>
+                <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider">{month}</span>
+              </div>
+            ) : (
+              <div className="mt-2 size-2 rounded-full bg-site-primary" />
+            )}
+            <div className="min-w-0">
+              <h3 className={cn(HEADING_CLASS[template.kit.heading], "text-lg")}>{str(en, "title")}</h3>
+              {str(en, "body") ? <p className="mt-1 text-sm leading-relaxed text-site-soft">{str(en, "body")}</p> : null}
+            </div>
+            {side ? <p className="col-start-2 text-sm font-semibold text-site-primary @3xl:col-start-3 @3xl:text-right">{side}</p> : null}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function Menu({ items }: { items: Entry[] }) {
+  const { template } = useSite();
+  const h = HEADING_CLASS[template.kit.heading];
+  const groups = new Map<string, Entry[]>();
+  for (const en of items) {
+    const key = str(en, "category") || "Menu";
+    groups.set(key, [...(groups.get(key) ?? []), en]);
+  }
+  return (
+    <div className="grid gap-x-16 gap-y-12 @3xl:grid-cols-2">
+      {[...groups.entries()].map(([group, list]) => (
+        <div key={group}>
+          <h3 className={cn(h, "mb-5 border-b border-site-border pb-3 text-2xl text-site-primary")}>{group}</h3>
+          <ul className="space-y-5">
+            {list.map((en) => {
+              const image = str(en, "image");
+              return (
+                <li key={en.id} className="flex items-start gap-4">
+                  {image ? <img src={image} alt="" loading="lazy" className="size-16 shrink-0 rounded-(--site-radius) object-cover" /> : null}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-3">
+                      <span className={cn(h, "text-lg")}>{str(en, "title")}</span>
+                      <span className="min-w-4 flex-1 border-b border-dotted border-site-border" />
+                      <span className="shrink-0 font-semibold">{metaOf(en)}</span>
+                    </div>
+                    <p className="mt-1 text-sm text-site-soft">{str(en, "body")}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function People({ items }: { items: Entry[] }) {
+  const { template } = useSite();
+  return (
+    <div className="grid grid-cols-2 gap-6 @3xl:grid-cols-3 @5xl:grid-cols-4">
+      {items.map((en) => {
+        const name = str(en, "title");
+        const image = str(en, "image");
+        const initials = name.split(" ").map((p) => p[0] ?? "").join("").slice(0, 2);
+        return (
+          <article key={en.id} className={cn(CARD_CLASS[template.kit.card], "rounded-(--site-radius) p-6 text-center")}>
+            {image ? (
+              <img src={image} alt={name} loading="lazy" className="mx-auto size-20 rounded-full object-cover" />
+            ) : (
+              <div className="mx-auto flex size-20 items-center justify-center rounded-full bg-site-primary text-xl font-semibold text-site-on-primary">{initials}</div>
+            )}
+            <h3 className={cn(HEADING_CLASS[template.kit.heading], "mt-4 text-lg")}>{name}</h3>
+            <p className="text-sm font-medium text-site-primary">{str(en, "role")}</p>
+            {str(en, "body") ? <p className="mt-2 text-sm leading-relaxed text-site-soft">{str(en, "body")}</p> : null}
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+function Logos({ items }: { items: Entry[] }) {
+  const { template } = useSite();
+  return (
+    <div className="grid grid-cols-2 gap-4 @3xl:grid-cols-3 @5xl:grid-cols-6">
+      {items.map((en) => (
+        <div key={en.id} className="flex h-20 items-center justify-center rounded-(--site-radius) border border-site-border px-4 text-center">
+          <span className={cn(HEADING_CLASS[template.kit.heading], "text-sm text-site-soft")}>{str(en, "title")}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Gallery({ items }: { items: Entry[] }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
+      {items.filter((en) => str(en, "image")).map((en) => (
+        <figure key={en.id} className="group relative aspect-square overflow-hidden rounded-(--site-radius)">
+          <img src={str(en, "image")} alt={str(en, "title")} loading="lazy" className="size-full object-cover transition duration-500 group-hover:scale-105" />
+          <figcaption className="site-tone site-tone-image absolute inset-x-0 bottom-0 bg-linear-to-t from-site-bg/80 to-site-bg/0 p-3 pt-8 text-sm font-medium text-site-fg">{str(en, "title")}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+function PreviewNote({ children }: { children: string }) {
+  return <p className="rounded-(--site-radius) border border-dashed border-site-border p-6 text-center text-sm text-site-soft">{children}</p>;
+}
+
+function Collection({ section, module }: { section: Section; module: ModuleDef | undefined }) {
+  const { site, entries, mode } = useSite();
+  if (!module) return mode === "preview" ? <PreviewNote>Choose a content source for this section.</PreviewNote> : null;
+  const enabled = site.modules.includes(module.id);
+  if (!enabled) {
+    return mode === "preview" ? <PreviewNote>{`${module.name} is turned off for this website, so visitors will not see this section. Its content is kept.`}</PreviewNote> : null;
+  }
+  const items = entriesForSection(section, site, entries);
+  if (items.length === 0) {
+    return mode === "preview" ? <PreviewNote>{`No published ${module.name.toLowerCase()} yet. Add some from the dashboard.`}</PreviewNote> : null;
+  }
+  const body =
+    section.variant === "list" ? <List items={items} />
+    : section.variant === "menu" ? <Menu items={items} />
+    : section.variant === "people" ? <People items={items} />
+    : section.variant === "logos" ? <Logos items={items} />
+    : section.variant === "gallery" ? <Gallery items={items} />
+    : <Cards items={items} />;
+  return (
+    <>
+      <Heading section={section} />
+      {body}
+      <CollectionButton section={section} />
+    </>
+  );
+}
+
+export function SectionBody({ section, first }: { section: Section; first: boolean }) {
+  const { site, modules } = useSite();
+  if (section.type === "hero") return <Hero section={section} first={first} />;
+  if (section.type === "banner") {
+    return <div className={cn(CONTAINER, "py-2.5 text-center text-sm font-medium")}>{section.props["title"]}</div>;
+  }
+  const inner =
+    section.type === "imageText" ? <ImageText section={section} />
+    : section.type === "stats" ? <Stats section={section} />
+    : section.type === "features" ? <Features section={section} />
+    : section.type === "faq" ? <Faq section={section} />
+    : section.type === "cta" ? <Cta section={section} />
+    : section.type === "contact" ? <Contact section={section} />
+    : section.type === "collection" ? <Collection section={section} module={modules.find((m) => m.id === section.props["source"])} />
+    : (
+      <div className="max-w-3xl">
+        {section.props["title"] ? <Heading section={section} className="mx-0 mb-5 text-left" /> : null}
+        <Paragraphs text={section.props["body"] ?? ""} className="text-lg" />
+      </div>
+    );
+  return <div className={cn(CONTAINER, SPACING_CLASS[site.theme.spacing])}>{inner}</div>;
+}
