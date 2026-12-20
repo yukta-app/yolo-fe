@@ -1,3 +1,5 @@
+import { API_URL } from "@/lib/api";
+
 import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 
@@ -13,6 +15,7 @@ export const Route = createFileRoute("/cms/$siteSlug/inquiries")({
 });
 
 function csvCell(value: string): string {
+  if (/^\s*[=+@-]/.test(value)) value = "'" + value;
   return `"${value.replaceAll('"', '""')}"`;
 }
 
@@ -58,7 +61,7 @@ function Inquiries() {
                     <TableCell><p className="font-medium">{q.name}</p><p className="text-xs text-muted-foreground">{q.email}</p></TableCell>
                     <TableCell>{q.form}</TableCell>
                     <TableCell className="max-w-md text-muted-foreground">{q.message}</TableCell>
-                    {dataColumns.map((key) => <TableCell key={key} className="max-w-48 truncate text-xs text-muted-foreground">{q.data[key] ?? ""}</TableCell>)}
+                    {dataColumns.map((key) => <TableCell key={key} className="max-w-48 truncate text-xs text-muted-foreground"><Answer siteId={site.id} value={q.data[key] ?? ""}/></TableCell>)}
                     <TableCell className="whitespace-nowrap text-muted-foreground">{q.at}</TableCell>
                   </TableRow>
                 ))}
@@ -69,4 +72,10 @@ function Inquiries() {
       )}
     </>
   );
+}
+
+function Answer({siteId,value}:{siteId:string;value:string}) {
+  if (!value.startsWith("attachment:")) return value;
+  const query=new URLSearchParams({siteId,path:value.slice(11)});
+  return <Button variant="outline" size="sm" asChild><a href={API_URL+"/inquiries/attachment?"+query.toString()}>Download</a></Button>;
 }

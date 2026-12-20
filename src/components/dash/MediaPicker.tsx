@@ -1,3 +1,4 @@
+import {FileDrop} from "./FileDrop";
 import { ImageIcon, X } from "lucide-react";
 import { useState } from "react";
 
@@ -6,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { MediaFile } from "@/lib/cms/types";
 
 /** Picks an image from the website's own media library. */
-export function MediaPicker({ value, media, onChange, label }: { value: string; media: MediaFile[]; onChange: (url: string) => void; label: string }) {
+export function MediaPicker({ siteId,value, media, onChange, label }: { siteId:string;value: string; media: MediaFile[]; onChange: (url: string) => void; label: string }) {
   const [open, setOpen] = useState(false);
   const images = media.filter((m) => m.kind === "image");
   return (
@@ -18,6 +19,7 @@ export function MediaPicker({ value, media, onChange, label }: { value: string; 
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80">
           <p className="mb-2 text-xs font-medium text-muted-foreground">Media library</p>
+          <FileDrop siteId={siteId} folder="General" onImage={file=>{onChange(file.url);setOpen(false);}}/>
           {images.length === 0 ? (
             <p className="text-sm text-muted-foreground">No images in this website's library yet.</p>
           ) : (

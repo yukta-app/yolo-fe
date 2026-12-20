@@ -1,3 +1,5 @@
+import { VersionHistory } from "@/components/dash/VersionHistory";
+import { createEntry,patchEntry,deleteEntry } from "@/lib/cms/api";
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +10,7 @@ import { EmptyState, PageHeader, StatusBadge } from "@/components/dash/Shell";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { pageHead } from "@/lib/head";
-import { mutate, newId, persistEntry, persistEntryDelete, persistEntryPatch, removeEntry, upsertEntry } from "@/lib/cms/store";
+import { mutate, newId, removeEntry, upsertEntry } from "@/lib/cms/store";
 import type { Entry } from "@/lib/cms/types";
 import { useSiteData } from "@/lib/cms/useSite";
 
@@ -53,8 +55,17 @@ function Content() {
                   ))}
                   <TableCell><StatusBadge status={e.status} /></TableCell>
                   <TableCell className="whitespace-nowrap text-right">
+                    {(e.live || e.status==="published") && <Button size="sm" variant="outline" onClick={async()=>{
+                      try {
+                        const saved=await patchEntry(e.id,{unpublish:true,status:"draft"});
+                        if(!saved) throw new Error("Missing confirmation");
+                        mutate(state=>upsertEntry(state,saved));
+                        toast.success("Entry unpublished");
+                      } catch {toast.error("Unpublish failed");}
+                    }}>Unpublish</Button>}
+                    <VersionHistory kind="content" id={e.id} siteId={site.id}/>
                     <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => setEditing(e)}><Pencil /></Button>
-                    <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => { mutate((s) => removeEntry(s, e.id)); persistEntryDelete(e.id); toast.success("Entry deleted"); }}><Trash2 /></Button>
+                    <Button variant="ghost" size="icon" aria-label="Delete" onClick={async () => { try {await deleteEntry(e.id); mutate((s) => removeEntry(s, e.id)); toast.success("Entry deleted");}catch{toast.error("Entry could not be deleted");} }}><Trash2 /></Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -69,11 +80,13 @@ function Content() {
           entry={editing}
           media={media}
           onClose={() => setEditing(null)}
-          onSave={(entry) => {
+          onSave={async (entry) => {
             const existed = rows.some((row) => row.id === entry.id);
-            mutate((s) => upsertEntry(s, entry));
-            if (existed) persistEntryPatch(entry.id, entry);
-            else persistEntry(entry);
+            try {
+              const saved=existed ? await patchEntry(entry.id,entry) : await createEntry(entry);
+              if (!saved) throw new Error("Missing entry");
+              mutate(state=>upsertEntry(state,saved));
+            } catch {toast.error("Entry not saved");return;}
             toast.success(`${module.singular} saved`);
             setEditing(null);
           }}

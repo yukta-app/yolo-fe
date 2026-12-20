@@ -1,3 +1,5 @@
+import {loadHostedSite} from "@/lib/cms/live";
+import {PublicPage,publicHead} from "@/components/site/PublicPage";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Globe, LayoutDashboard, PenLine } from "lucide-react";
 
@@ -8,11 +10,18 @@ import { pageHead } from "@/lib/head";
 import { useCms } from "@/lib/cms/store";
 
 export const Route = createFileRoute("/")({
-  head: () => pageHead("Website builder for every industry", "Create, customize and manage websites for schools, cafes, companies and more from one platform."),
+  loader:()=>loadHostedSite(),
+  head: ({loaderData}) => loaderData ? publicHead(loaderData.websites[0]?.slug ?? "","home",loaderData) : pageHead("Website builder for every industry", "Create, customize and manage websites for schools, cafes, companies and more from one platform."),
   component: Index,
 });
 
 function Index() {
+  const hosted=Route.useLoaderData();
+  if(hosted) return <PublicPage state={hosted} siteSlug={hosted.websites[0]?.slug ?? ""} pageSlug="home"/>;
+  return <Landing/>;
+}
+
+function Landing(){
   const state = useCms();
   const demos = state.websites.filter((w) => ["site-gvs", "site-ub", "site-apex"].includes(w.id));
   return (

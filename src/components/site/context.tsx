@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 
 import type { CmsState, Entry, ModuleDef, Page, TemplateDef, Theme, Website } from "@/lib/cms/types";
 
@@ -12,6 +12,7 @@ export interface SiteView {
   modules: ModuleDef[];
   /** live: real links, published content only. preview: used inside the dashboards. */
   mode: "live" | "preview";
+  editing?: boolean | undefined;
   onNavigate: (pageSlug: string) => void;
 }
 
@@ -74,13 +75,21 @@ export const SPACING_CLASS: Record<Theme["spacing"], string> = {
   spacious: "py-20 @3xl:py-28",
 };
 
-export function SiteLink({ slug, className, children }: { slug: string; className?: string; children: ReactNode }) {
+export function SiteLink({ slug, className, children, ...attributes }: {
+  slug: string;
+  className?: string;
+  children: ReactNode;
+  style?: CSSProperties | undefined;
+  tabIndex?: number;
+  "data-editor-id"?: string;
+}) {
   const v = useSite();
   if (v.mode === "preview") {
     return (
       <button
         type="button"
         className={className}
+        {...attributes}
         onClick={(e) => {
           e.stopPropagation();
           v.onNavigate(slug || "home");
@@ -90,15 +99,17 @@ export function SiteLink({ slug, className, children }: { slug: string; classNam
       </button>
     );
   }
+  if (/^https?:\/\//i.test(slug)) return <a href={slug} className={className} {...attributes}>{children}</a>;
+  if(v.state.hostedOrigin) return <a href={slug && slug!=="home"?"/"+encodeURIComponent(slug):"/"} className={className} {...attributes}>{children}</a>;
   if (!slug || slug === "home") {
     return (
-      <Link to="/sites/$siteSlug" params={{ siteSlug: v.site.slug }} className={className}>
+      <Link to="/sites/$siteSlug" params={{ siteSlug: v.site.slug }} className={className} {...attributes}>
         {children}
       </Link>
     );
   }
   return (
-    <Link to="/sites/$siteSlug/$pageSlug" params={{ siteSlug: v.site.slug, pageSlug: slug }} className={className}>
+    <Link to="/sites/$siteSlug/$pageSlug" params={{ siteSlug: v.site.slug, pageSlug: slug }} className={className} {...attributes}>
       {children}
     </Link>
   );

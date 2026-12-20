@@ -1,3 +1,4 @@
+import { SessionGate } from "@/components/dash/SessionGate";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Blocks, Factory, Globe, Layers, LayoutDashboard, LayoutTemplate, Link2, Plus, ScrollText, Settings, Users } from "lucide-react";
 
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu } from "@/components/ui/sidebar";
 
 export const Route = createFileRoute("/admin")({
-  component: AdminLayout,
+  component: ProtectedScreen,
 });
 
 const NAV = [
@@ -21,6 +22,8 @@ const NAV = [
   { to: "/admin/settings", label: "Platform Settings", icon: Settings },
   { to: "/admin/activity", label: "Activity Logs", icon: ScrollText },
 ] as const;
+
+function ProtectedScreen() { return <SessionGate><AdminLayout /></SessionGate>; }
 
 function AdminLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -60,13 +63,13 @@ function AdminLayout() {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">PA</span>
           <span className="min-w-0 group-data-[collapsible=icon]:hidden">
             <span className="block truncate text-sm font-medium text-sidebar-accent-foreground">Platform Admin</span>
-            <span className="block truncate text-xs text-sidebar-foreground/70">admin@yolo.example</span>
+            <span className="block truncate text-xs text-sidebar-foreground/70">Super Admin</span>
           </span>
         </div>
       }
       topbar={
         <>
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Sample data — changes are not saved yet</p>
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">Website administration</p>
           <Button asChild size="sm">
             <Link to="/admin/websites/new"><Plus />New website</Link>
           </Button>

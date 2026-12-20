@@ -1,3 +1,4 @@
+import { SessionGate,useRole } from "@/components/dash/SessionGate";
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { ClipboardList, Eye, FileText, Globe, Image, Inbox, LayoutDashboard, Navigation, Palette, Search, Settings, Users } from "lucide-react";
 
@@ -8,7 +9,7 @@ import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu } fro
 import { useSiteData } from "@/lib/cms/useSite";
 
 export const Route = createFileRoute("/cms/$siteSlug")({
-  component: CmsLayout,
+  component: ProtectedScreen,
 });
 
 const TOP = [
@@ -27,11 +28,16 @@ const BOTTOM = [
   { to: "/cms/$siteSlug/users", label: "Users and Permissions", icon: Users },
 ] as const;
 
+function ProtectedScreen() { return <SessionGate key={Route.useParams().siteSlug} slug={Route.useParams().siteSlug}><CmsLayout /></SessionGate>; }
+
 function CmsLayout() {
   const { siteSlug } = Route.useParams();
   const { site, modules, state } = useSiteData(siteSlug);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const role=useRole();
   const base = `/cms/${siteSlug}`;
+  const canManage=role==="Super Admin" || role==="Website Owner";
+  const readOnly=role==="Viewer" || (!canManage && !pathname.startsWith(base+"/content/") && ![base+"/pages",base+"/media"].includes(pathname));
   const isActive = (to: string) => {
     const path = to.replace("$siteSlug", siteSlug);
     return path === base ? pathname === base || pathname === `${base}/` : pathname.startsWith(path);
@@ -81,7 +87,7 @@ function CmsLayout() {
             <SidebarGroupLabel>Website</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {BOTTOM.map((item) => (
+                {BOTTOM.filter(item=>canManage || item.label==="Media Library").map((item) => (
                   <NavItem key={item.to} label={item.label} active={isActive(item.to)}>
                     <Link to={item.to} params={{ siteSlug }}><item.icon /><span>{item.label}</span></Link>
                   </NavItem>
@@ -112,8 +118,9 @@ function CmsLayout() {
         ) : null
       }
     >
-      {site ? null : <EmptyState title="Website not found" text="This website is not in the sample data. It may have been created before the page was reloaded." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} />}
-      <Outlet />
+      {site ? null : <EmptyState title="Website not found" text="Loading your website. Check your membership if it does not appear." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} />}
+      {readOnly && pathname!==base && <p className="mb-4 text-sm text-muted-foreground">Read-only access</p>}
+      <fieldset className="min-w-0" disabled={readOnly}><Outlet /></fieldset>
     </DashShell>
   );
 }

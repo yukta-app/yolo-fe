@@ -27,7 +27,7 @@ function ManageWebsite() {
   const s = useCms();
   const site = s.websites.find((w) => w.id === siteId);
   if (!site) {
-    return <EmptyState title="Website not found" text="It may have been removed, or the sample data was reset by a reload." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} />;
+    return <EmptyState title="Website not found" text="The website is loading or no longer exists." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} />;
   }
   const industry = s.industries.find((i) => i.id === site.industryId);
   const patch = (p: Partial<Website>) => {

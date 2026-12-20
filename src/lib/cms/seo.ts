@@ -1,6 +1,6 @@
-import type { CmsState, Page, Website } from "./types";
+import type { Page, Website } from "./types";
 
-function sitePath(site: Website, page?: Page): string {
+function sitePath(site: Pick<Website,"slug">, page?: Pick<Page,"slug">): string {
   const base = `/sites/${site.slug}`;
   return page && page.slug !== "home" ? `${base}/${page.slug}` : base;
 }
@@ -10,35 +10,39 @@ function escapeXml(value: string): string {
 }
 
 function organization(site: Website, origin: string) {
+  const schema:Record<string,string> = {
+    school:"School",college:"CollegeOrUniversity",university:"CollegeOrUniversity",
+    cafe:"CafeOrCoffeeShop", restaurant:"Restaurant",hotel:"Hotel",travel:"TravelAgency",
+  };
   return {
-    "@type": "Organization",
+    "@type": schema[site.industryId] ?? "Organization",
     name: site.name,
-    url: `${origin}${sitePath(site)}`,
+    url: origin ? origin+"/" : sitePath(site),
     email: site.email,
     telephone: site.phone,
     address: site.address,
   };
 }
 
-export function publicJsonLd(site: Website, page: Page) {
+export function publicJsonLd(site: Website, page: Page,origin="") {
   const isHome = page.slug === "home";
   return {
     "@context": "https://schema.org",
     "@type": isHome ? "WebSite" : "WebPage",
     name: page.seoTitle || site.name,
     description: page.seoDescription || site.description,
-    url: sitePath(site, page),
+    url: origin ? origin+"/"+(isHome?"":page.slug) : sitePath(site, page),
     inLanguage: "en",
-    publisher: organization(site, ""),
-    ...(isHome ? {} : { isPartOf: { "@type": "WebSite", name: site.name, url: sitePath(site) } }),
+    publisher: organization(site, origin),
+    ...(isHome ? {} : { isPartOf: { "@type": "WebSite", name: site.name, url: origin ? origin+"/" : sitePath(site) } }),
   };
 }
 
-export function buildSitemap(state: CmsState, origin: string): string {
+export function buildSitemap(state: {websites:Pick<Website,"id"|"status"|"slug">[];pages:Pick<Page,"siteId"|"slug"|"status"|"updatedAt">[]}, origin: string,hosted=false): string {
   const entries: string[] = [];
   for (const site of state.websites.filter((w) => w.status === "published")) {
     for (const page of state.pages.filter((p) => p.siteId === site.id && p.status === "published")) {
-      const location = `${origin}${sitePath(site, page)}`;
+      const location = hosted ? origin+"/"+(page.slug==="home"?"":page.slug) : `${origin}${sitePath(site, page)}`;
       entries.push(`  <url><loc>${escapeXml(location)}</loc><lastmod>${escapeXml(page.updatedAt)}</lastmod><priority>${page.slug === "home" ? "1.0" : "0.8"}</priority></url>`);
     }
   }

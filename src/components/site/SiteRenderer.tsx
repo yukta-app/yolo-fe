@@ -1,18 +1,36 @@
 import { Clock, Mail, MapPin, Menu, Phone, X } from "lucide-react";
 import { useState } from "react";
 
-import type { CmsState, Page, Section, Website } from "@/lib/cms/types";
+import type { CmsState, NavItem, Page, Section, Website } from "@/lib/cms/types";
 import { cn } from "@/lib/utils";
 
 import { HEADING_CLASS, SiteLink, SiteProvider, buttonClass, contrastOn, useSite, type SiteView } from "./context";
 import { SectionBody } from "./sections";
+import { sectionBackground } from "@/lib/cms/visual";
+import { editorAttributes, sectionAttributes } from "./visual";
 
 function visibleNav(site: Website, pages: Page[], mode: SiteView["mode"]) {
-  return site.nav.filter((n) => {
-    if (!n.visible) return false;
-    const page = pages.find((p) => p.slug === n.pageSlug);
-    return page !== undefined && (mode === "preview" || page.status === "published");
-  });
+  const allowed = new Set(pages.filter(page => mode === "preview" || page.status === "published").map(page => page.slug));
+  function visible(items:NavItem[]):NavItem[] {
+    return items.filter(item => item.visible && allowed.has(item.pageSlug)).map(item => ({...item,children:visible(item.children ?? [])}));
+  }
+  return visible(site.nav);
+}
+
+function MenuLink({item, floating=false, linkStyle}: {item:NavItem; floating?:boolean; linkStyle:string}) {
+  const { editing } = useSite();
+  const attributes = editorAttributes(editing, { scope: "nav", id: item.id });
+  const link = <SiteLink {...attributes} slug={item.pageSlug} className={linkStyle}>{item.label}</SiteLink>;
+  if (!item.children?.length) return link;
+  return <details className="relative">
+    <summary data-editor-disclosure={editing || undefined} className={cn(linkStyle, "cursor-pointer list-none")}>
+      {editing ? <><span {...attributes}>{item.label}</span> <span aria-label="Toggle submenu">▾</span></> : <>{item.label} ▾</>}
+    </summary>
+    <div className={cn("flex flex-col gap-2 border-l border-site-border bg-site-bg p-3",floating && "absolute top-full z-30 max-h-[65vh] min-w-52 overflow-auto rounded-(--site-radius) border shadow-lg")}>
+      {link}
+      {item.children.map(child => <MenuLink key={child.id} item={child} linkStyle="block py-1 text-left text-sm hover:text-site-primary"/>)}
+    </div>
+  </details>;
 }
 
 function Logo({ centered = false }: { centered?: boolean }) {
@@ -35,36 +53,10 @@ function Header({ currentSlug }: { currentSlug: string }) {
   const nav = visibleNav(site, pages, mode);
   const kit = template.kit;
   const linkClass = kit.heading === "uppercase" || kit.header === "centered" ? "text-xs font-semibold uppercase tracking-[0.16em]" : "text-sm font-medium";
-  const desktopLinks = nav.map((n) => {
-    const kids = (n.children ?? []).filter((c) => c.visible);
-    if (kids.length === 0) {
-      return (
-        <SiteLink key={n.id} slug={n.pageSlug} className={cn(linkClass, "transition-colors hover:text-site-primary", n.pageSlug === currentSlug ? "text-site-primary" : "text-site-fg")}>
-          {n.label}
-        </SiteLink>
-      );
-    }
-    return (
-      <details key={n.id} className="group relative">
-        <summary className={cn(linkClass, "flex cursor-pointer list-none items-center gap-1 transition-colors hover:text-site-primary", n.pageSlug === currentSlug ? "text-site-primary" : "text-site-fg")}>
-          {n.label}<span className="text-[10px]">▾</span>
-        </summary>
-        <div className="absolute left-0 top-full z-20 mt-2 min-w-44 rounded-(--site-radius) border border-site-border bg-site-bg p-2 shadow-lg">
-          <SiteLink slug={n.pageSlug} className="block rounded-(--site-radius) px-3 py-2 text-sm hover:bg-site-secondary">{n.label}</SiteLink>
-          {kids.map((c) => <SiteLink key={c.id} slug={c.pageSlug} className="block rounded-(--site-radius) px-3 py-2 text-sm hover:bg-site-secondary">{c.label}</SiteLink>)}
-        </div>
-      </details>
-    );
-  });
-  const mobileLinks = nav.flatMap((n) => {
-    const kids = (n.children ?? []).filter((c) => c.visible);
-    return [
-      <SiteLink key={n.id} slug={n.pageSlug} className={cn("rounded-(--site-radius) py-2.5 text-left text-base font-medium transition-colors hover:text-site-primary", n.pageSlug === currentSlug ? "text-site-primary" : "text-site-fg")}>{n.label}</SiteLink>,
-      ...kids.map((c) => <SiteLink key={c.id} slug={c.pageSlug} className="rounded-(--site-radius) py-2 pl-4 text-left text-sm text-site-soft hover:text-site-primary">{c.label}</SiteLink>),
-    ];
-  });
+  const desktopLinks = nav.map(item => <MenuLink key={item.id} item={item} floating linkStyle={cn(linkClass,"hover:text-site-primary",item.pageSlug === currentSlug && "text-site-primary")}/>);
+  const mobileLinks = nav.map(item => <MenuLink key={item.id} item={item} linkStyle="py-2 text-left text-base font-medium hover:text-site-primary"/>);
   const toggle = (
-    <button type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex size-10 items-center justify-center rounded-(--site-radius) border border-site-border @4xl:hidden">
+    <button type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} data-editor-disclosure={mode === "preview" || undefined} onClick={() => setOpen((v) => !v)} className="flex size-10 items-center justify-center rounded-(--site-radius) border border-site-border @4xl:hidden">
       {open ? <X className="size-5" /> : <Menu className="size-5" />}
     </button>
   );
@@ -107,34 +99,40 @@ function Header({ currentSlug }: { currentSlug: string }) {
 }
 
 function Footer() {
-  const { site, template, pages, mode } = useSite();
+  const { site, template, pages, mode, editing } = useSite();
   const nav = visibleNav(site, pages, mode);
   const h = HEADING_CLASS[template.kit.heading];
   const contact = [
-    { icon: MapPin, text: site.address },
-    { icon: Phone, text: site.phone },
-    { icon: Mail, text: site.email },
+    { key: "address", icon: MapPin, text: site.footer?.address ?? site.address },
+    { key: "phone", icon: Phone, text: site.footer?.phone ?? site.phone },
+    { key: "email", icon: Mail, text: site.footer?.email ?? site.email },
   ];
   const columns = site.footer?.columns?.length ? site.footer.columns : [{ id: "default", title: "Quick links", links: nav.map((n) => ({ id: n.id, label: n.label, pageSlug: n.pageSlug })) }];
   const note = site.footer?.note ?? `© 2026 ${site.name}. All rights reserved.`;
-  const copyright = <p className="text-xs text-site-soft">{note}</p>;
+  const field = (id: string, key?: string) => editorAttributes(editing, { scope: "footer", id, ...(key ? { field: key } : {}) });
+  const linkAttributes = (id: string, column: string) => site.footer?.columns.length
+    ? field(id, column)
+    : editorAttributes(editing, { scope: "nav", id });
+  const copyright = <p {...field("note")} className="text-xs text-site-soft">{note}</p>;
   if (template.kit.footer === "centered") {
     return (
       <footer className="site-tone site-tone-dark bg-site-bg text-site-fg">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-5 py-14 text-center @3xl:px-8">
           <p className={cn(h, "text-3xl")}>{site.name}</p>
-          <p className="max-w-md text-sm text-site-soft">{site.tagline}</p>
+          <p {...field("bio")} className="max-w-md text-sm text-site-soft">{site.footer?.bio ?? site.tagline}</p>
           <div className="flex flex-wrap justify-center gap-10 text-left">
             {columns.map((col) => (
               <div key={col.id}>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-site-primary">{col.title}</p>
+                <p {...(site.footer?.columns.length ? field(col.id, "title") : {})} className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-site-primary">{col.title}</p>
                 <nav className="flex flex-col gap-2 text-sm">
-                  {col.links.map((n) => <SiteLink key={n.id} slug={n.pageSlug} className="hover:text-site-primary">{n.label}</SiteLink>)}
+                  {col.links.map((n) => <SiteLink key={n.id} {...linkAttributes(n.id, col.id)} slug={n.pageSlug} className="hover:text-site-primary">{n.label}</SiteLink>)}
                 </nav>
               </div>
             ))}
           </div>
-          <p className="text-sm text-site-soft">{site.address} · {site.phone} · {site.hours}</p>
+          <p className="text-sm text-site-soft">{[...contact, { key: "hours", text: site.footer?.hours ?? site.hours }].filter(row => row.text).map(({ key, text }, index) => (
+            <span key={key}>{index > 0 ? " · " : null}<span {...field(key)}>{text}</span></span>
+          ))}</p>
           {copyright}
         </div>
       </footer>
@@ -145,23 +143,23 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 @3xl:grid-cols-[1.4fr_1fr_1fr_1.2fr] @3xl:px-8">
         <div>
           <p className={cn(h, "text-2xl")}>{site.name}</p>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-site-soft">{site.description}</p>
+          <p {...field("bio")} className="mt-3 max-w-sm text-sm leading-relaxed text-site-soft">{site.footer?.bio ?? site.description}</p>
         </div>
         {columns.map((col) => (
           <div key={col.id}>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-site-primary">{col.title}</p>
+            <p {...(site.footer?.columns.length ? field(col.id, "title") : {})} className="text-xs font-semibold uppercase tracking-[0.16em] text-site-primary">{col.title}</p>
             <nav className="mt-4 flex flex-col items-start gap-2 text-sm">
-              {col.links.map((n) => <SiteLink key={n.id} slug={n.pageSlug} className="hover:text-site-primary">{n.label}</SiteLink>)}
+              {col.links.map((n) => <SiteLink key={n.id} {...linkAttributes(n.id, col.id)} slug={n.pageSlug} className="hover:text-site-primary">{n.label}</SiteLink>)}
             </nav>
           </div>
         ))}
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-site-primary">Contact</p>
           <ul className="mt-4 space-y-3 text-sm text-site-soft">
-            {contact.map(({ icon: I, text }) => (
-              <li key={text} className="flex items-start gap-2.5"><I className="mt-0.5 size-4 shrink-0" />{text}</li>
+            {contact.filter(row => row.text).map(({ key, icon: I, text }) => (
+              <li key={key} {...field(key)} className="flex items-start gap-2.5"><I className="mt-0.5 size-4 shrink-0" />{text}</li>
             ))}
-            <li className="flex items-start gap-2.5"><Clock className="mt-0.5 size-4 shrink-0" />{site.hours}</li>
+            <li {...field("hours")} className="flex items-start gap-2.5"><Clock className="mt-0.5 size-4 shrink-0" />{site.footer?.hours ?? site.hours}</li>
           </ul>
         </div>
       </div>
@@ -185,6 +183,7 @@ export interface SiteRendererProps {
   page: Page;
   mode: SiteView["mode"];
   onNavigate?: (pageSlug: string) => void;
+  editing?: boolean;
   selectedSectionId?: string | undefined;
   onSelectSection?: (sectionId: string) => void;
   className?: string;
@@ -193,7 +192,7 @@ export interface SiteRendererProps {
 const noop = () => {};
 
 /** The one rendering engine every website uses: template + theme + page sections + module content. */
-export function SiteRenderer({ state, site, page, mode, onNavigate, selectedSectionId, onSelectSection, className }: SiteRendererProps) {
+export function SiteRenderer({ state, site, page, mode, onNavigate, editing, selectedSectionId, onSelectSection, className }: SiteRendererProps) {
   const template = state.templates.find((t) => t.id === site.templateId) ?? state.templates[0];
   if (!template) return null;
   const t = site.theme;
@@ -218,6 +217,7 @@ export function SiteRenderer({ state, site, page, mode, onNavigate, selectedSect
     entries: state.entries.filter((e) => e.siteId === site.id),
     modules: state.modules,
     mode,
+    editing,
     onNavigate: onNavigate ?? noop,
   };
   const sections = page.sections.filter((s) => !s.hidden);
@@ -230,10 +230,22 @@ export function SiteRenderer({ state, site, page, mode, onNavigate, selectedSect
           {sections.map((section, i) => {
             const tone = section.type === "banner" && section.tone === "default" ? "primary" : section.tone;
             const selectable = onSelectSection !== undefined;
+            const attributes = sectionAttributes(editing, section, { kind: "section" });
+            const { paddingInline, paddingBlock, ...sectionStyle } = attributes.style;
             return (
               <section
                 key={section.id}
                 data-section-id={section.id}
+                {...attributes}
+                data-section-alignment={sectionStyle.textAlign}
+                style={{
+                  ...sectionStyle,
+                  ...sectionBackground(section),
+                  ...Object.fromEntries([
+                    ...(paddingInline === undefined ? [] : [["--section-px", paddingInline]]),
+                    ...(paddingBlock === undefined ? [] : [["--section-py", paddingBlock]]),
+                  ]),
+                }}
                 className={cn(
                   "site-tone relative bg-site-bg text-site-fg",
                   TONE_CLASS[tone],

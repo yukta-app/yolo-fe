@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PublicPage, publicHead } from "@/components/site/PublicPage";
-import { getCmsState } from "@/lib/cms/store";
+import { emptyPublicState, loadLiveSite } from "@/lib/cms/live";
 
 export const Route = createFileRoute("/sites/$siteSlug/$pageSlug")({
-  head: ({ params }) => publicHead(params.siteSlug, params.pageSlug, getCmsState()),
+  loader: ({params}) => loadLiveSite({data:params.siteSlug}),
+  head: ({ params, loaderData }) => publicHead(params.siteSlug, params.pageSlug, loaderData ?? emptyPublicState),
   component: SitePage,
 });
 
 function SitePage() {
   const { siteSlug, pageSlug } = Route.useParams();
-  return <PublicPage siteSlug={siteSlug} pageSlug={pageSlug} />;
+  return <PublicPage state={Route.useLoaderData()} siteSlug={siteSlug} pageSlug={pageSlug} />;
 }

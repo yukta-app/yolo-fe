@@ -1,4 +1,5 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
+import { apiUpload, apiGet } from "@/lib/api";
+import {createRecord,updateRecord,deleteRecord} from "./mutations";
 import { FIELD_TYPES } from "./types";
 import type { Activity, DomainVerification, Entry, EntryValue, FieldDef, FooterColumn, FooterConfig, FormDef, FormFieldDef, IndustryDef, Inquiry, MediaFile, ModuleDef, NavItem, Page, PageRevision, Section, SectionItem, TemplateDef, TemplateKit, Theme, User, UserRole, Website } from "./types";
 
@@ -13,12 +14,12 @@ export async function fetchWebsiteBySlug(slug: string): Promise<Website | undefi
 }
 
 export async function createWebsite(input: Website): Promise<Website | undefined> {
-  const data = await apiPost("/websites", input);
+  const data = await createRecord("/websites", input);
   return isWebsite(data) ? data : undefined;
 }
 
 export async function patchWebsite(id: string, patch: Partial<Website>): Promise<Website | undefined> {
-  const data = await apiPatch(`/websites/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/websites/${encodeURIComponent(id)}`, patch);
   return isWebsite(data) ? data : undefined;
 }
 
@@ -28,12 +29,12 @@ export async function fetchPages(siteId: string): Promise<Page[]> {
 }
 
 export async function createPage(input: Page): Promise<Page | undefined> {
-  const data = await apiPost("/pages", input);
+  const data = await createRecord("/pages", input);
   return isPage(data) ? data : undefined;
 }
 
-export async function patchPage(id: string, patch: Partial<Page>): Promise<Page | undefined> {
-  const data = await apiPatch(`/pages/${encodeURIComponent(id)}`, patch);
+export async function patchPage(id: string, patch: Partial<Page> & {restoreId?:string;unpublish?:boolean}): Promise<Page | undefined> {
+  const data = await updateRecord(`/pages/${encodeURIComponent(id)}`, patch);
   return isPage(data) ? data : undefined;
 }
 
@@ -43,17 +44,17 @@ export async function fetchEntries(siteId: string): Promise<Entry[]> {
 }
 
 export async function createEntry(input: Entry): Promise<Entry | undefined> {
-  const data = await apiPost("/content", input);
+  const data = await createRecord("/content", input);
   return isEntry(data) ? data : undefined;
 }
 
-export async function patchEntry(id: string, patch: Partial<Entry>): Promise<Entry | undefined> {
-  const data = await apiPatch(`/content/${encodeURIComponent(id)}`, patch);
+export async function patchEntry(id: string, patch: Partial<Entry> & {unpublish?:boolean}): Promise<Entry | undefined> {
+  const data = await updateRecord(`/content/${encodeURIComponent(id)}`, patch);
   return isEntry(data) ? data : undefined;
 }
 
 export async function deleteEntry(id: string): Promise<void> {
-  await apiDelete(`/content/${encodeURIComponent(id)}`);
+  await deleteRecord(`/content/${encodeURIComponent(id)}`);
 }
 
 export async function fetchIndustries(): Promise<IndustryDef[]> {
@@ -62,12 +63,12 @@ export async function fetchIndustries(): Promise<IndustryDef[]> {
 }
 
 export async function createIndustry(input: IndustryDef): Promise<IndustryDef | undefined> {
-  const data = await apiPost("/industries", input);
+  const data = await createRecord("/industries", input);
   return isIndustry(data) ? data : undefined;
 }
 
 export async function patchIndustry(id: string, patch: Partial<IndustryDef>): Promise<IndustryDef | undefined> {
-  const data = await apiPatch(`/industries/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/industries/${encodeURIComponent(id)}`, patch);
   return isIndustry(data) ? data : undefined;
 }
 
@@ -77,7 +78,7 @@ export async function fetchTemplates(): Promise<TemplateDef[]> {
 }
 
 export async function patchTemplate(id: string, patch: Partial<TemplateDef>): Promise<TemplateDef | undefined> {
-  const data = await apiPatch(`/templates/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/templates/${encodeURIComponent(id)}`, patch);
   return isTemplate(data) ? data : undefined;
 }
 
@@ -87,12 +88,12 @@ export async function fetchModules(): Promise<ModuleDef[]> {
 }
 
 export async function createModule(input: ModuleDef): Promise<ModuleDef | undefined> {
-  const data = await apiPost("/modules", input);
+  const data = await createRecord("/modules", input);
   return isModuleDef(data) ? data : undefined;
 }
 
 export async function patchModule(id: string, patch: Partial<ModuleDef>): Promise<ModuleDef | undefined> {
-  const data = await apiPatch(`/modules/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/modules/${encodeURIComponent(id)}`, patch);
   return isModuleDef(data) ? data : undefined;
 }
 
@@ -102,12 +103,12 @@ export async function fetchUsers(): Promise<User[]> {
 }
 
 export async function createUser(input: User): Promise<User | undefined> {
-  const data = await apiPost("/users", input);
+  const data = await createRecord("/users", input);
   return isUser(data) ? data : undefined;
 }
 
 export async function patchUser(id: string, patch: Partial<User>): Promise<User | undefined> {
-  const data = await apiPatch(`/users/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/users/${encodeURIComponent(id)}`, patch);
   return isUser(data) ? data : undefined;
 }
 
@@ -117,7 +118,7 @@ export async function fetchActivity(): Promise<Activity[]> {
 }
 
 export async function createActivity(input: Activity): Promise<Activity | undefined> {
-  const data = await apiPost("/activity", input);
+  const data = await createRecord("/activity", input);
   return isActivity(data) ? data : undefined;
 }
 
@@ -127,17 +128,17 @@ export async function fetchMedia(siteId: string): Promise<MediaFile[]> {
 }
 
 export async function createMedia(input: MediaFile): Promise<MediaFile | undefined> {
-  const data = await apiPost("/media", input);
+  const data = await createRecord("/media", input);
   return isMediaFile(data) ? data : undefined;
 }
 
 export async function patchMedia(id: string, patch: Partial<MediaFile>): Promise<MediaFile | undefined> {
-  const data = await apiPatch(`/media/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/media/${encodeURIComponent(id)}`, patch);
   return isMediaFile(data) ? data : undefined;
 }
 
 export async function deleteMedia(id: string): Promise<void> {
-  await apiDelete(`/media/${encodeURIComponent(id)}`);
+  await deleteRecord(`/media/${encodeURIComponent(id)}`);
 }
 
 export async function fetchInquiries(siteId: string): Promise<Inquiry[]> {
@@ -145,8 +146,17 @@ export async function fetchInquiries(siteId: string): Promise<Inquiry[]> {
   return Array.isArray(data) && data.every(isInquiry) ? data : [];
 }
 
-export async function createInquiry(input: Inquiry): Promise<Inquiry | undefined> {
-  const data = await apiPost("/inquiries", input);
+export async function uploadMedia(siteId:string,file:File,folder:string) {
+  const body=new FormData();
+  body.set("file",file);
+  body.set("folder",folder);
+  const result=await apiUpload("/media/upload?siteId="+encodeURIComponent(siteId),body);
+  if(!isMediaFile(result) || result.siteId!==siteId) throw new Error("Invalid upload response");
+  return result;
+}
+
+export async function createInquiry(input:FormData): Promise<Inquiry | undefined> {
+  const data = await apiUpload("/inquiries", input);
   return isInquiry(data) ? data : undefined;
 }
 
@@ -156,17 +166,17 @@ export async function fetchForms(siteId: string): Promise<FormDef[]> {
 }
 
 export async function createForm(input: FormDef): Promise<FormDef | undefined> {
-  const data = await apiPost("/forms", input);
+  const data = await createRecord("/forms", input);
   return isFormDef(data) ? data : undefined;
 }
 
 export async function patchForm(id: string, patch: Partial<FormDef>): Promise<FormDef | undefined> {
-  const data = await apiPatch(`/forms/${encodeURIComponent(id)}`, patch);
+  const data = await updateRecord(`/forms/${encodeURIComponent(id)}`, patch);
   return isFormDef(data) ? data : undefined;
 }
 
 export async function deleteForm(id: string): Promise<void> {
-  await apiDelete(`/forms/${encodeURIComponent(id)}`);
+  await deleteRecord(`/forms/${encodeURIComponent(id)}`);
 }
 
 export async function fetchRevisions(siteId: string): Promise<PageRevision[]> {
@@ -175,7 +185,7 @@ export async function fetchRevisions(siteId: string): Promise<PageRevision[]> {
 }
 
 export async function createRevision(input: PageRevision): Promise<PageRevision | undefined> {
-  const data = await apiPost("/revisions", input);
+  const data = await createRecord("/revisions", input);
   return isPageRevision(data) ? data : undefined;
 }
 
@@ -219,7 +229,7 @@ function isFooterColumn(value: unknown): value is FooterColumn {
 }
 
 function isFooter(value: unknown): value is FooterConfig {
-  return isRecord(value) && Array.isArray(value["columns"]) && value["columns"].every(isFooterColumn) && typeof value["note"] === "string";
+  return isRecord(value) && ["bio","address","phone","email","hours"].every(key => value[key] === undefined || typeof value[key] === "string") && Array.isArray(value["columns"]) && value["columns"].every(isFooterColumn) && typeof value["note"] === "string";
 }
 
 function isDomainVerification(value: unknown): value is DomainVerification {
@@ -230,8 +240,10 @@ function isDomainVerification(value: unknown): value is DomainVerification {
     && typeof value["verifiedAt"] === "string";
 }
 
-function isWebsite(value: unknown): value is Website {
+export function isWebsite(value: unknown): value is Website {
   if (!isRecord(value)) return false;
+  if (value["footer"] === null) delete value["footer"];
+  if (value["domainVerification"] === null) delete value["domainVerification"];
   if (typeof value["id"] !== "string" || typeof value["name"] !== "string" || typeof value["slug"] !== "string" || typeof value["industryId"] !== "string" || typeof value["templateId"] !== "string") return false;
   if (value["status"] !== "published" && value["status"] !== "draft" && value["status"] !== "suspended" && value["status"] !== "archived") return false;
   if (!isStringList(value["modules"]) || typeof value["ownerId"] !== "string" || typeof value["tagline"] !== "string" || typeof value["description"] !== "string") return false;
@@ -275,7 +287,7 @@ function isPage(value: unknown): value is Page {
     && typeof value["updatedAt"] === "string";
 }
 
-function isPageList(value: unknown): value is Page[] {
+export function isPageList(value: unknown): value is Page[] {
   return Array.isArray(value) && value.every(isPage);
 }
 
@@ -283,7 +295,7 @@ function isEntryValue(value: unknown): value is EntryValue {
   return typeof value === "string" || typeof value === "number" || typeof value === "boolean";
 }
 
-function isEntry(value: unknown): value is Entry {
+export function isEntry(value: unknown): value is Entry {
   if (!isRecord(value)) return false;
   if (typeof value["id"] !== "string" || typeof value["siteId"] !== "string" || typeof value["moduleId"] !== "string") return false;
   if (value["status"] !== "draft" && value["status"] !== "published" && value["status"] !== "scheduled") return false;
@@ -359,7 +371,7 @@ function isUserRole(value: unknown): value is UserRole {
   return value === "Super Admin" || value === "Website Owner" || value === "Editor" || value === "Viewer";
 }
 
-function isUser(value: unknown): value is User {
+export function isUser(value: unknown): value is User {
   return isRecord(value)
     && typeof value["id"] === "string"
     && typeof value["name"] === "string"
@@ -386,6 +398,7 @@ function isMediaFile(value: unknown): value is MediaFile {
     && typeof value["url"] === "string"
     && (value["kind"] === "image" || value["kind"] === "video" || value["kind"] === "document")
     && typeof value["folder"] === "string"
+    && (value["caption"] === undefined || typeof value["caption"] === "string")
     && typeof value["alt"] === "string"
     && typeof value["size"] === "string";
 }
@@ -407,7 +420,7 @@ function isFormFieldDef(value: unknown): value is FormFieldDef {
   return isRecord(value)
     && typeof value["id"] === "string"
     && typeof value["label"] === "string"
-    && (value["type"] === "text" || value["type"] === "email" || value["type"] === "phone" || value["type"] === "longtext" || value["type"] === "select")
+    && (value["type"] === "text" || value["type"] === "email" || value["type"] === "phone" || value["type"] === "file" || value["type"] === "longtext" || value["type"] === "select")
     && typeof value["required"] === "boolean"
     && isStringList(value["options"]);
 }
@@ -434,4 +447,14 @@ function isPageRevision(value: unknown): value is PageRevision {
     && typeof value["at"] === "string"
     && typeof value["note"] === "string"
     && isPage(value["snapshot"]);
+}
+
+export async function fetchPublished(slug:string) {
+  const data = await apiGet("/public/sites/"+encodeURIComponent(slug));
+  if (!isRecord(data)) return undefined;
+  const {website,pages,entries,forms,templates,modules} = data;
+  if (!isWebsite(website) || !isPageList(pages) || !isEntryList(entries)
+    || !Array.isArray(forms) || !forms.every(isFormDef) || !Array.isArray(templates) || !templates.every(isTemplate)
+    || !Array.isArray(modules) || !modules.every(isModuleDef)) return undefined;
+  return {websites:[website],pages,entries,forms,templates,modules};
 }

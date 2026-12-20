@@ -1,80 +1,21 @@
+import {Invite} from "@/components/dash/Invite";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
 
-import { Field } from "@/components/dash/Field";
 import { PageHeader, StatusBadge } from "@/components/dash/Shell";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { pageHead } from "@/lib/head";
-import { mutate, newId, persistUser, useCms } from "@/lib/cms/store";
-import type { User, UserRole } from "@/lib/cms/types";
+import { useCms } from "@/lib/cms/store";
 
 export const Route = createFileRoute("/admin/users")({
   head: () => pageHead("Users", "Platform users, their roles and the websites they can manage."),
   component: Users,
 });
 
-const ROLES: UserRole[] = ["Website Owner", "Editor", "Viewer"];
-
-function Invite() {
-  const s = useCms();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<UserRole>("Editor");
-  const [siteId, setSiteId] = useState("");
-  const save = () => {
-    const user: User = { id: `u-${newId()}`, name: name.trim(), email: email.trim(), role, siteIds: siteId ? [siteId] : [], status: "Invited" };
-    mutate((st) => ({ ...st, users: [...st.users, user] }));
-    persistUser(user);
-    toast.success(`${user.name} added as invited`, { description: "Invitation emails are not sent yet." });
-    setOpen(false);
-    setName("");
-    setEmail("");
-  };
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button><Plus />Invite user</Button></DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Invite a user</DialogTitle>
-          <DialogDescription>A person can belong to several websites with a different role on each.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <Field label="Full name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-          <Field label="Role">
-            <Select value={role} onValueChange={(v) => setRole(ROLES.find((r) => r === v) ?? "Editor")}>
-              <SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger>
-              <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-          <Field label="Website">
-            <Select value={siteId} onValueChange={setSiteId}>
-              <SelectTrigger aria-label="Website"><SelectValue placeholder="Choose a website" /></SelectTrigger>
-              <SelectContent>{s.websites.map((w) => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button disabled={!name.trim() || !email.includes("@") || !siteId} onClick={save}>Add user</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function Users() {
   const s = useCms();
   return (
     <>
-      <PageHeader title="Users" description="Sign-in is not connected yet, so these are sample people. Roles decide what each person will be able to do." actions={<Invite />} />
+      <PageHeader title="Users" description="Manage website memberships and account roles." actions={<Invite />} />
       <div className="overflow-hidden rounded-xl border bg-card shadow-soft">
         <Table>
           <TableHeader>

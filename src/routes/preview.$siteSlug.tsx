@@ -1,3 +1,4 @@
+import { SessionGate } from "@/components/dash/SessionGate";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
@@ -7,23 +8,25 @@ import { EmptyState, StatusBadge } from "@/components/dash/Shell";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
 import { Button } from "@/components/ui/button";
 import { pageHead } from "@/lib/head";
-import { useCms } from "@/lib/cms/store";
+import { useSiteData } from "@/lib/cms/useSite";
 
 export const Route = createFileRoute("/preview/$siteSlug")({
   head: () => ({ meta: [...pageHead("Website preview", "Preview a website, including pages that are not published yet.").meta, { name: "robots", content: "noindex" }] }),
-  component: Preview,
+  component: ProtectedScreen,
 });
+
+function ProtectedScreen() { return <SessionGate key={Route.useParams().siteSlug} slug={Route.useParams().siteSlug}><Preview /></SessionGate>; }
 
 function Preview() {
   const { siteSlug } = Route.useParams();
-  const s = useCms();
+  const {state:s} = useSiteData(siteSlug);
   const [slug, setSlug] = useState("home");
   const [device, setDevice] = useState<Device>("desktop");
   const site = s.websites.find((w) => w.slug === siteSlug);
   const pages = site ? s.pages.filter((p) => p.siteId === site.id) : [];
   const page = pages.find((p) => p.slug === slug) ?? pages[0];
   if (!site || !page) {
-    return <div className="p-10"><EmptyState title="Nothing to preview" text="This website does not exist in the sample data." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} /></div>;
+    return <div className="p-10"><EmptyState title="Nothing to preview" text="The website is loading or has no pages to preview." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} /></div>;
   }
   return (
     <div className="flex h-screen flex-col bg-canvas">

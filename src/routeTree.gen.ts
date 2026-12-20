@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PageSlugRouteImport } from './routes/$pageSlug'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -27,7 +28,6 @@ import { Route as PreviewSiteSlugRouteImport } from './routes/preview.$siteSlug'
 import { Route as AdminWebsitesIndexRouteImport } from './routes/admin.websites.index'
 import { Route as AdminWebsitesSiteIdRouteImport } from './routes/admin.websites.$siteId'
 import { Route as AdminWebsitesNewRouteImport } from './routes/admin.websites.new'
-import { Route as ApiDomainsVerifyRouteImport } from './routes/api.domains.verify'
 import { Route as CmsSiteSlugIndexRouteImport } from './routes/cms.$siteSlug.index'
 import { Route as CmsSiteSlugAppearanceRouteImport } from './routes/cms.$siteSlug.appearance'
 import { Route as CmsSiteSlugFormsRouteImport } from './routes/cms.$siteSlug.forms'
@@ -45,6 +45,11 @@ import { Route as CmsSiteSlugContentModuleIdRouteImport } from './routes/cms.$si
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PageSlugRoute = PageSlugRouteImport.update({
+  id: '/$pageSlug',
+  path: '/$pageSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -132,11 +137,6 @@ const AdminWebsitesNewRoute = AdminWebsitesNewRouteImport.update({
   path: '/websites/new',
   getParentRoute: () => AdminRoute,
 } as any)
-const ApiDomainsVerifyRoute = ApiDomainsVerifyRouteImport.update({
-  id: '/api/domains/verify',
-  path: '/api/domains/verify',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CmsSiteSlugIndexRoute = CmsSiteSlugIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -206,6 +206,7 @@ const CmsSiteSlugContentModuleIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$pageSlug': typeof PageSlugRoute
   '/admin': typeof AdminRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -222,7 +223,6 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/admin/websites/$siteId': typeof AdminWebsitesSiteIdRoute
   '/admin/websites/new': typeof AdminWebsitesNewRoute
-  '/api/domains/verify': typeof ApiDomainsVerifyRoute
   '/cms/$siteSlug/appearance': typeof CmsSiteSlugAppearanceRoute
   '/cms/$siteSlug/forms': typeof CmsSiteSlugFormsRoute
   '/cms/$siteSlug/inquiries': typeof CmsSiteSlugInquiriesRoute
@@ -240,6 +240,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$pageSlug': typeof PageSlugRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/activity': typeof AdminActivityRoute
@@ -254,7 +255,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/websites/$siteId': typeof AdminWebsitesSiteIdRoute
   '/admin/websites/new': typeof AdminWebsitesNewRoute
-  '/api/domains/verify': typeof ApiDomainsVerifyRoute
   '/cms/$siteSlug/appearance': typeof CmsSiteSlugAppearanceRoute
   '/cms/$siteSlug/forms': typeof CmsSiteSlugFormsRoute
   '/cms/$siteSlug/inquiries': typeof CmsSiteSlugInquiriesRoute
@@ -273,6 +273,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$pageSlug': typeof PageSlugRoute
   '/admin': typeof AdminRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -289,7 +290,6 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/websites/$siteId': typeof AdminWebsitesSiteIdRoute
   '/admin/websites/new': typeof AdminWebsitesNewRoute
-  '/api/domains/verify': typeof ApiDomainsVerifyRoute
   '/cms/$siteSlug/appearance': typeof CmsSiteSlugAppearanceRoute
   '/cms/$siteSlug/forms': typeof CmsSiteSlugFormsRoute
   '/cms/$siteSlug/inquiries': typeof CmsSiteSlugInquiriesRoute
@@ -309,6 +309,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$pageSlug'
     | '/admin'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -325,7 +326,6 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/websites/$siteId'
     | '/admin/websites/new'
-    | '/api/domains/verify'
     | '/cms/$siteSlug/appearance'
     | '/cms/$siteSlug/forms'
     | '/cms/$siteSlug/inquiries'
@@ -343,6 +343,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$pageSlug'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/admin/activity'
@@ -357,7 +358,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/websites/$siteId'
     | '/admin/websites/new'
-    | '/api/domains/verify'
     | '/cms/$siteSlug/appearance'
     | '/cms/$siteSlug/forms'
     | '/cms/$siteSlug/inquiries'
@@ -375,6 +375,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$pageSlug'
     | '/admin'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -391,7 +392,6 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/websites/$siteId'
     | '/admin/websites/new'
-    | '/api/domains/verify'
     | '/cms/$siteSlug/appearance'
     | '/cms/$siteSlug/forms'
     | '/cms/$siteSlug/inquiries'
@@ -410,12 +410,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PageSlugRoute: typeof PageSlugRoute
   AdminRoute: typeof AdminRouteWithChildren
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   CmsSiteSlugRoute: typeof CmsSiteSlugRouteWithChildren
   PreviewSiteSlugRoute: typeof PreviewSiteSlugRoute
-  ApiDomainsVerifyRoute: typeof ApiDomainsVerifyRoute
   SitesSiteSlugPageSlugRoute: typeof SitesSiteSlugPageSlugRoute
   SitesSiteSlugIndexRoute: typeof SitesSiteSlugIndexRoute
 }
@@ -427,6 +427,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$pageSlug': {
+      id: '/$pageSlug'
+      path: '/$pageSlug'
+      fullPath: '/$pageSlug'
+      preLoaderRoute: typeof PageSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -547,13 +554,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/websites/new'
       preLoaderRoute: typeof AdminWebsitesNewRouteImport
       parentRoute: typeof AdminRoute
-    }
-    '/api/domains/verify': {
-      id: '/api/domains/verify'
-      path: '/api/domains/verify'
-      fullPath: '/api/domains/verify'
-      preLoaderRoute: typeof ApiDomainsVerifyRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/cms/$siteSlug/': {
       id: '/cms/$siteSlug/'
@@ -715,12 +715,12 @@ const CmsSiteSlugRouteWithChildren = CmsSiteSlugRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PageSlugRoute: PageSlugRoute,
   AdminRoute: AdminRouteWithChildren,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   CmsSiteSlugRoute: CmsSiteSlugRouteWithChildren,
   PreviewSiteSlugRoute: PreviewSiteSlugRoute,
-  ApiDomainsVerifyRoute: ApiDomainsVerifyRoute,
   SitesSiteSlugPageSlugRoute: SitesSiteSlugPageSlugRoute,
   SitesSiteSlugIndexRoute: SitesSiteSlugIndexRoute,
 }

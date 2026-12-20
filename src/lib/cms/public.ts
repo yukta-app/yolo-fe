@@ -18,10 +18,10 @@ export function resolvePublicPage(state: CmsState, siteSlug: string, pageSlug: s
 }
 
 /** Entries a dynamic section shows: published only, and none while the module is turned off. */
-export function entriesForSection(section: Section, site: Website, entries: Entry[]): Entry[] {
+export function entriesForSection(section: Section, site: Website, entries: Entry[], preview = false): Entry[] {
   const source = section.props["source"] ?? "";
   if (!source || !site.modules.includes(source)) return [];
-  let items = entries.filter((e) => e.siteId === site.id && e.moduleId === source && e.status === "published");
+  let items = entries.filter((e) => e.siteId === site.id && e.moduleId === source && (e.status === "published" || (preview && e.live)));
   if (section.props["featuredOnly"] === "yes") items = items.filter((e) => e.featured);
   const limit = Number(section.props["limit"] ?? "");
   return limit > 0 ? items.slice(0, limit) : items;

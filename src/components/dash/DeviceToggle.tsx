@@ -4,7 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 export type Device = "desktop" | "tablet" | "mobile";
 
-export const DEVICE_WIDTH: Record<Device, string> = { desktop: "100%", tablet: "820px", mobile: "390px" };
+export const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 768, mobile: 375 };
 
 export function DeviceToggle({ value, onChange }: { value: Device; onChange: (d: Device) => void }) {
   return (

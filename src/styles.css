@@ -205,3 +205,26 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+.site-section-content {
+  padding-inline: var(--section-px, revert-layer);
+  padding-block: var(--section-py, revert-layer);
+}
+
+.site-root [data-section-alignment] .site-section-copy {
+  text-align: inherit;
+}
+
+.site-root [data-section-alignment="left"] .site-section-copy { align-items: flex-start; }
+.site-root [data-section-alignment="center"] .site-section-copy { align-items: center; }
+.site-root [data-section-alignment="right"] .site-section-copy { align-items: flex-end; }
+
+[data-editor-id] { cursor: pointer; }
+[data-editor-hovered], [data-editor-id]:focus-visible {
+  outline: 1px solid #2563eb;
+  outline-offset: -1px;
+}
+[data-editor-selected] {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}

@@ -1,12 +1,16 @@
+import { toast } from "sonner";
+import { demoMode } from "../auth";
+import { emptyPublicState } from "./live";
 import { useSyncExternalStore } from "react";
 
 import { SEED } from "./seed";
-import { createActivity, createEntry, createForm, createIndustry, createInquiry, createMedia, createModule, createPage, createRevision, createUser, createWebsite, deleteEntry, deleteForm, deleteMedia, fetchActivity, fetchEntries, fetchForms, fetchIndustries, fetchInquiries, fetchMedia, fetchModules, fetchPages, fetchRevisions, fetchTemplates, fetchUsers, fetchWebsites, patchEntry, patchForm, patchIndustry, patchMedia, patchModule, patchPage, patchTemplate, patchUser, patchWebsite } from "./api";
-import type { Activity, CmsState, Entry, FormDef, IndustryDef, Inquiry, MediaFile, ModuleDef, Page, PageRevision, Section, TemplateDef, User, Website } from "./types";
+import { createForm, createIndustry, createModule, createRevision, deleteForm, deleteMedia, fetchActivity, fetchEntries, fetchForms, fetchIndustries, fetchInquiries, fetchMedia, fetchModules, fetchPages, fetchRevisions, fetchTemplates, fetchUsers, fetchWebsites, patchForm, patchIndustry, patchMedia, patchModule, patchPage, patchTemplate, patchWebsite } from "./api";
+import type { Activity, CmsState, Entry, FormDef, IndustryDef, Inquiry, MediaFile, ModuleDef, Page, PageRevision, Section, TemplateDef, Website } from "./types";
 
 export { buildDefaultPages, navFromPages, slugify } from "./factory";
 
-let state: CmsState = SEED;
+const initialState = demoMode ? SEED : emptyPublicState;
+let state: CmsState = initialState;
 let booted = false;
 const syncingSites = new Set<string>();
 const listeners = new Set<() => void>();
@@ -31,7 +35,7 @@ function replaceSiteRecords<T extends { id: string; siteId: string }>(current: T
 }
 
 function syncWebsites() {
-  if (typeof window === "undefined" || booted) return;
+  if (typeof window === "undefined" || demoMode || booted) return;
   booted = true;
   void Promise.all([
     fetchWebsites(),
@@ -51,12 +55,14 @@ function syncWebsites() {
       activity: activity.length > 0 ? activity : state.activity,
     };
     emit();
-  }).catch(() => {});
+  }).catch(() => {booted=false;});
 }
 
 export function syncSiteData(siteId: string) {
-  if (typeof window === "undefined" || !siteId || syncingSites.has(siteId)) return;
+  if (typeof window === "undefined" || demoMode || !siteId || syncingSites.has(siteId)) return;
   syncingSites.add(siteId);
+  const originalPages = new Map(state.pages.map(page => [page.id, page]));
+  const savingPages = new Set([...pendingPagePatches.keys(), ...pageWrites.keys()]);
   void Promise.all([
     fetchPages(siteId),
     fetchEntries(siteId),
@@ -67,7 +73,12 @@ export function syncSiteData(siteId: string) {
   ]).then(([pages, entries, media, inquiries, forms, revisions]) => {
     state = {
       ...state,
-      pages: pages.length > 0 ? replaceSiteRecords(state.pages, siteId, pages) : state.pages,
+      pages: pages.length > 0 ? replaceSiteRecords(state.pages, siteId, pages.map(page => {
+        const current = state.pages.find(row => row.id === page.id);
+        return current && (savingPages.has(page.id) || pendingPagePatches.has(page.id) || pageWrites.has(page.id) || current !== originalPages.get(page.id))
+          ? current
+          : page;
+      })) : state.pages,
       entries: entries.length > 0 ? replaceSiteRecords(state.entries, siteId, entries) : state.entries,
       media: media.length > 0 ? replaceSiteRecords(state.media, siteId, media) : state.media,
       inquiries: inquiries.length > 0 ? replaceSiteRecords(state.inquiries, siteId, inquiries) : state.inquiries,
@@ -75,12 +86,12 @@ export function syncSiteData(siteId: string) {
       pageRevisions: revisions.length > 0 ? replaceSiteRecords(state.pageRevisions, siteId, revisions) : state.pageRevisions,
     };
     emit();
-  }).catch(() => {}).finally(() => {
+  }).catch(() => {toast.error("Could not load the website records");}).finally(() => {
     syncingSites.delete(siteId);
   });
 }
 
-/** Applies a change in the browser. Nothing is saved yet: a reload restores the sample data. */
+/** Publish an optimistic change to dashboard subscribers. */
 export function mutate(fn: (s: CmsState) => CmsState) {
   state = fn(state);
   emit();
@@ -88,105 +99,129 @@ export function mutate(fn: (s: CmsState) => CmsState) {
 
 export function useCms(): CmsState {
   syncWebsites();
-  return useSyncExternalStore(subscribe, getCmsState, () => SEED);
+  return useSyncExternalStore(subscribe, getCmsState, () => initialState);
 }
 
-export function persistWebsite(site: Website) {
-  void createWebsite(site).catch(() => {});
+const siteWrites=new Map<string,Promise<void>>();
+
+const pendingWebsitePatches = new Map<string, { patch: Partial<Website>; timer: ReturnType<typeof setTimeout> }>();
+
+export function persistWebsitePatch(siteId: string, patch: Partial<Website>, debounce = false) {
+  if (demoMode) return;
+  const pending = pendingWebsitePatches.get(siteId);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingWebsitePatches.delete(siteId);
+  }
+  patch = { ...pending?.patch, ...patch };
+  if (debounce) {
+    const timer = setTimeout(() => persistWebsitePatch(siteId, {}), 450);
+    pendingWebsitePatches.set(siteId, { patch, timer });
+    return;
+  }
+  const previous=siteWrites.get(siteId) ?? Promise.resolve();
+  const next=previous.then(async()=>{
+    if (!await patchWebsite(siteId,patch)) throw new Error("Missing confirmation");
+    return undefined;
+  }).catch(()=>{toast.error("Website changes were not saved");});
+  siteWrites.set(siteId,next);
+  next.finally(()=>{if(siteWrites.get(siteId)===next) siteWrites.delete(siteId);}).catch(()=>undefined);
 }
 
-export function persistWebsitePatch(siteId: string, patch: Partial<Website>) {
-  void patchWebsite(siteId, patch).catch(() => {});
+const pageWrites=new Map<string,Promise<Page|undefined>>();
+const pendingPagePatches = new Map<string, { patch: Partial<Page>; timer: ReturnType<typeof setTimeout> }>();
+
+function flushPagePatch(id: string) {
+  const pending = pendingPagePatches.get(id);
+  if (!pending) return;
+  pendingPagePatches.delete(id);
+  clearTimeout(pending.timer);
+  saveDraft(id, pending.patch);
+}
+export function writePage(id:string,patch:Partial<Page> & {restoreId?:string;unpublish?:boolean}){
+  const pending = pendingPagePatches.get(id);
+  if (pending && patch.sections === pending.patch.sections && patch.sections !== undefined) {
+    clearTimeout(pending.timer);
+    pendingPagePatches.delete(id);
+    patch = { ...pending.patch, ...patch };
+  } else {
+    flushPagePatch(id);
+  }
+  const previous=pageWrites.get(id) ?? Promise.resolve(undefined);
+  const next=previous.catch(()=>undefined).then(()=>patchPage(id,patch));
+  pageWrites.set(id,next);
+  const done=()=>{if(pageWrites.get(id)===next) pageWrites.delete(id);};
+  next.finally(done).catch(()=>undefined);
+  return next;
 }
 
-export function persistPage(page: Page) {
-  void createPage(page).catch(() => {
-    void patchPage(page.id, page).catch(() => {});
-  });
+export function persistPagePatch(id: string, patch: Partial<Page>, debounce = false) {
+  mutate(state=>updatePage(state,id,page=>({...page,live:page.live || page.status==="published",status:"draft"})));
+  if (demoMode) return;
+  if (debounce) {
+    const pending = pendingPagePatches.get(id);
+    if (pending) clearTimeout(pending.timer);
+    const timer = setTimeout(() => flushPagePatch(id), 450);
+    pendingPagePatches.set(id, { patch: { ...pending?.patch, ...patch }, timer });
+    return;
+  }
+  saveDraft(id, patch);
 }
 
-export function persistPagePatch(pageId: string, patch: Partial<Page>) {
-  void patchPage(pageId, patch).catch(() => {});
-}
-
-export function persistEntry(entry: Entry) {
-  void createEntry(entry).catch(() => {
-    void patchEntry(entry.id, entry).catch(() => {});
-  });
-}
-
-export function persistEntryPatch(entryId: string, patch: Partial<Entry>) {
-  void patchEntry(entryId, patch).catch(() => {});
-}
-
-export function persistEntryDelete(entryId: string) {
-  void deleteEntry(entryId).catch(() => {});
-}
-
-export function persistActivity(activity: Activity) {
-  void createActivity(activity).catch(() => {});
-}
-
-export function persistMedia(file: MediaFile) {
-  void createMedia(file).catch(() => {
-    void patchMedia(file.id, file).catch(() => {});
-  });
+function saveDraft(id: string, patch: Partial<Page>) {
+  writePage(id,patch).then(page=>{
+    if(!page) toast.error("Draft could not be confirmed");
+  }).catch(()=>toast.error("Draft not saved"));
 }
 
 export function persistMediaPatch(id: string, patch: Partial<MediaFile>) {
-  void patchMedia(id, patch).catch(() => {});
+  void patchMedia(id, patch).catch(()=>toast.error("Changes could not be saved"));
 }
 
 export function persistMediaDelete(id: string) {
-  void deleteMedia(id).catch(() => {});
+  void deleteMedia(id).catch(()=>toast.error("Changes could not be saved"));
 }
 
-export function persistInquiry(inquiry: Inquiry) {
-  void createInquiry(inquiry).catch(() => {});
-}
-
-export function persistForm(form: FormDef) {
-  void createForm(form).catch(() => {
-    void patchForm(form.id, form).catch(() => {});
-  });
+const formWrites=new Map<string,Promise<void>>();
+export function persistForm(form: FormDef,existing:boolean) {
+  if(demoMode) return;
+  const previous=formWrites.get(form.id) ?? Promise.resolve();
+  const next=previous.then(async()=>{
+    const saved=existing ? await patchForm(form.id,form) : await createForm(form);
+    if(!saved) throw new Error("Form save not confirmed");
+    return undefined;
+  }).catch(()=>{toast.error("Form not saved");});
+  formWrites.set(form.id,next);
+  next.finally(()=>{if(formWrites.get(form.id)===next) formWrites.delete(form.id);}).catch(()=>undefined);
 }
 
 export function persistFormDelete(id: string) {
-  void deleteForm(id).catch(() => {});
+  if(demoMode) return;
+  void (formWrites.get(id) ?? Promise.resolve()).then(()=>deleteForm(id)).catch(()=>toast.error("Changes could not be saved"));
 }
 
 export function persistRevision(revision: PageRevision) {
-  void createRevision(revision).catch(() => {});
+  void createRevision(revision).catch(()=>toast.error("Changes could not be saved"));
 }
 
 export function persistModule(module: ModuleDef) {
   void createModule(module).catch(() => {
-    void patchModule(module.id, module).catch(() => {});
+    void patchModule(module.id, module).catch(()=>toast.error("Changes could not be saved"));
   });
 }
 
 export function persistIndustry(industry: IndustryDef) {
   void createIndustry(industry).catch(() => {
-    void patchIndustry(industry.id, industry).catch(() => {});
+    void patchIndustry(industry.id, industry).catch(()=>toast.error("Changes could not be saved"));
   });
 }
 
 export function persistIndustryPatch(id: string, patch: Partial<IndustryDef>) {
-  void patchIndustry(id, patch).catch(() => {});
+  void patchIndustry(id, patch).catch(()=>toast.error("Changes could not be saved"));
 }
 
 export function persistTemplatePatch(id: string, patch: Partial<TemplateDef>) {
-  void patchTemplate(id, patch).catch(() => {});
-}
-
-export function persistUser(user: User) {
-  void createUser(user).catch(() => {
-    void patchUser(user.id, user).catch(() => {});
-  });
-}
-
-export function persistUserPatch(id: string, patch: Partial<User>) {
-  void patchUser(id, patch).catch(() => {});
+  void patchTemplate(id, patch).catch(()=>toast.error("Changes could not be saved"));
 }
 
 export function newId(): string {
@@ -242,19 +277,6 @@ export function updateSections(s: CmsState, pageId: string, fn: (sections: Secti
 
 export function logActivity(s: CmsState, entry: Omit<Activity, "id">, id: string): CmsState {
   return { ...s, activity: [{ ...entry, id }, ...s.activity] };
-}
-
-/** Copies a website with its pages and content into a new draft. */
-export function duplicateWebsite(s: CmsState, siteId: string, id: string): CmsState {
-  const source = s.websites.find((w) => w.id === siteId);
-  if (!source) return s;
-  const copy: Website = { ...source, id, name: `${source.name} (copy)`, slug: `${source.slug}-${id.slice(0, 4)}`, status: "draft", customDomain: "" };
-  return {
-    ...s,
-    websites: [copy, ...s.websites],
-    pages: [...s.pages, ...s.pages.filter((p) => p.siteId === siteId).map((p) => ({ ...p, id: `${id}-${p.id}`, siteId: id }))],
-    entries: [...s.entries, ...s.entries.filter((e) => e.siteId === siteId).map((e) => ({ ...e, id: `${id}-${e.id}`, siteId: id }))],
-  };
 }
 
 export function upsertModule(s: CmsState, module: ModuleDef): CmsState {

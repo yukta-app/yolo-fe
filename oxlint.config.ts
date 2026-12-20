@@ -179,7 +179,6 @@ export default {
     ".lovable/**",
     // Lovable Cloud, Lovable Auth, Lovable Emails and the AI Gateway CLI rewrite these files,
     // so edits do not last.
-    "src/integrations/supabase/**",
     "src/integrations/lovable/**",
     "src/integrations/lovable-client.ts",
     "src/integrations/lovable.server.ts",
@@ -191,7 +190,6 @@ export default {
     // The database tool keeps `drizzle/schema.ts` as a placeholder next to the SQL migrations.
     "drizzle/**",
     // Edge functions run on Deno, with types this project's `tsconfig.json` does not load.
-    "supabase/functions/**",
     // Companion apps are separate packages.
     "expo/**",
     "mobile/**",

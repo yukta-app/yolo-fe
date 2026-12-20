@@ -1,3 +1,5 @@
+import {fetchPages,fetchEntries} from "@/lib/cms/api";
+import {provisionWebsite} from "@/lib/cms/provision";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Archive, Ban, Copy, Eye, Globe, MoreHorizontal, PenLine, Plus, Rocket, Search, Settings } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { pageHead } from "@/lib/head";
-import { duplicateWebsite, getCmsState, mutate, newId, persistEntry, persistPage, persistWebsite, persistWebsitePatch, updateSite, useCms } from "@/lib/cms/store";
+import { mutate, newId, persistWebsitePatch, updateSite, useCms } from "@/lib/cms/store";
 import type { Website, WebsiteStatus } from "@/lib/cms/types";
 
 interface ListSearch {
@@ -141,17 +143,18 @@ function Websites() {
                         {w.status !== "suspended" ? <DropdownMenuItem onSelect={() => setStatus(w, "suspended", "suspended")}><Ban />Suspend</DropdownMenuItem> : null}
                         {w.status !== "archived" ? <DropdownMenuItem onSelect={() => setStatus(w, "archived", "archived")}><Archive />Archive</DropdownMenuItem> : null}
                         <DropdownMenuItem
-                          onSelect={() => {
-                            const id = `site-${newId()}`;
-                            mutate((st) => duplicateWebsite(st, w.id, id));
-                            const next = getCmsState();
-                            const site = next.websites.find((x) => x.id === id);
-                            if (site) {
-                              persistWebsite(site);
-                              for (const p of next.pages.filter((p) => p.siteId === id)) persistPage(p);
-                              for (const e of next.entries.filter((e) => e.siteId === id)) persistEntry(e);
-                            }
-                            toast.success(`${w.name} duplicated as a draft`);
+                          onSelect={async () => {
+                            const id = "site-"+newId();
+                            const {domainVerification,...original}=w;
+                            const site:Website={...original,id,customDomain:"",name:w.name+" (copy)",slug:w.slug+"-"+newId(),status:"draft"};
+                            try {
+                              const [sourcePages,sourceEntries]=await Promise.all([fetchPages(w.id),fetchEntries(w.id)]);
+                              const pages=sourcePages.map(page=>({...page,id:newId(),siteId:id}));
+                              const entries=sourceEntries.map(entry=>({...entry,id:newId(),siteId:id}));
+                              await provisionWebsite({data:{site,pages,entries}});
+                              mutate(state=>({...state,websites:[site,...state.websites],pages:[...state.pages,...pages],entries:[...state.entries,...entries]}));
+                              toast.success(w.name+" duplicated as a draft");
+                            } catch {toast.error("The website could not be duplicated");}
                           }}
                         >
                           <Copy />Duplicate

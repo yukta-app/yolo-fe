@@ -1,3 +1,5 @@
+
+import { provisionWebsite } from "@/lib/cms/provision";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Eye, Rocket } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { pageHead } from "@/lib/head";
-import { buildDefaultPages, logActivity, mutate, navFromPages, newId, persistActivity, persistPage, persistUser, persistUserPatch, persistWebsite, slugify, useCms } from "@/lib/cms/store";
+import { buildDefaultPages, logActivity, mutate, navFromPages, newId, slugify, useCms } from "@/lib/cms/store";
 import type { Theme, User, Website } from "@/lib/cms/types";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +68,7 @@ function Wizard() {
   const template = s.templates.find((t) => t.id === d.templateId);
   const theme = d.theme ?? template?.theme ?? null;
   const slugTaken = s.websites.some((w) => w.slug === d.slug);
-  const owners = s.users.filter((u) => u.role !== "Super Admin");
+  const owners = s.users.filter((u) => u.role === "Website Owner");
 
   const problem = [
     d.industryId ? "" : "Choose an industry to continue.",
@@ -78,7 +80,8 @@ function Wizard() {
     !d.slug ? "Enter a website address." : slugTaken ? "That address is already used by another website." : "",
   ][step] ?? "";
 
-  const create = () => {
+  const [saving,setSaving] = useState(false);
+  const create = async () => {
     if (!template || !theme) return;
     const id = `site-${newId()}`;
     const today = new Date().toISOString().slice(0, 10);
@@ -91,18 +94,21 @@ function Wizard() {
     const pages = buildDefaultPages(site, s.modules, today);
     site.nav = navFromPages(pages);
     const invited: User = { id: ownerId, name: d.inviteName.trim(), email: d.inviteEmail.trim(), role: "Website Owner", siteIds: [id], status: "Invited" };
-    const owner = s.users.find((u) => u.id === ownerId);
+    setSaving(true);
+    try {
+      await provisionWebsite({data:{site,pages, ...(d.ownerMode === "invite" ? {invitation:{name:invited.name,email:invited.email}} : {})}});
+    } catch {
+      toast.error("Website creation failed. Check the owner and address, then try again.");
+      return;
+    } finally {
+      setSaving(false);
+    }
     mutate((st) => {
       const users = d.ownerMode === "invite"
         ? [...st.users, invited]
         : st.users.map((u) => (u.id === ownerId ? { ...u, siteIds: [...u.siteIds, id] } : u));
       return logActivity({ ...st, websites: [site, ...st.websites], pages: [...st.pages, ...pages], users }, { actor: "Platform Admin", action: "created the website", target: site.name, at: `${today} now` }, `a-${id}`);
     });
-    if (d.ownerMode === "invite") persistUser(invited);
-    else if (owner) persistUserPatch(owner.id, { siteIds: [...owner.siteIds, id] });
-    persistWebsite(site);
-    for (const page of pages) persistPage(page);
-    persistActivity({ id: `a-${id}`, actor: "Platform Admin", action: "created the website", target: site.name, at: `${today} now` });
     toast.success(`${site.name} created`, { description: d.status === "published" ? "It is live at its test address." : "Saved as a draft." });
     void navigate({ to: "/admin/websites/$siteId", params: { siteId: id } });
   };
@@ -286,7 +292,7 @@ function Wizard() {
         {step < STEPS.length - 1 ? (
           <Button disabled={problem !== ""} onClick={() => setStep((v) => v + 1)}>Continue<ArrowRight /></Button>
         ) : (
-          <Button disabled={problem !== ""} onClick={create}><Rocket />Create website</Button>
+          <Button disabled={saving || problem !== ""} onClick={create}><Rocket />Create website</Button>
         )}
       </div>
     </div>

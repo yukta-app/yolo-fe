@@ -63,6 +63,7 @@ export type EntryStatus = "draft" | "published" | "scheduled";
 export type EntryValue = string | number | boolean;
 
 export interface Entry {
+  live?:boolean;
   id: string;
   siteId: string;
   moduleId: string;
@@ -163,6 +164,7 @@ export interface SectionDef {
 export type PageStatus = "draft" | "published";
 
 export interface Page {
+  live?:boolean;
   id: string;
   siteId: string;
   title: string;
@@ -189,6 +191,11 @@ export interface FooterColumn {
 }
 
 export interface FooterConfig {
+  bio?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  hours?: string;
   columns: FooterColumn[];
   note: string;
 }
@@ -246,6 +253,7 @@ export interface Activity {
 }
 
 export interface MediaFile {
+  caption?:string;
   id: string;
   siteId: string;
   name: string;
@@ -256,7 +264,7 @@ export interface MediaFile {
   size: string;
 }
 
-export type FormFieldType = "text" | "email" | "phone" | "longtext" | "select";
+export type FormFieldType = "file" | "text" | "email" | "phone" | "longtext" | "select";
 
 export interface FormFieldDef {
   id: string;
@@ -301,6 +309,7 @@ export interface PageRevision {
 }
 
 export interface CmsState {
+  hostedOrigin?:string;
   websites: Website[];
   pages: Page[];
   entries: Entry[];

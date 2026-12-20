@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { resolvePublicPage } from "@/lib/cms/public";
 import { publicJsonLd } from "@/lib/cms/seo";
-import { useCms } from "@/lib/cms/store";
+import type { CmsState } from "@/lib/cms/types";
 
 import { SiteRenderer } from "./SiteRenderer";
 
@@ -19,8 +19,8 @@ function Notice({ title, text }: { title: string; text: string }) {
 }
 
 /** A public website page, resolved from the address by the shared rendering engine. */
-export function PublicPage({ siteSlug, pageSlug }: { siteSlug: string; pageSlug: string }) {
-  const state = useCms();
+export function PublicPage({ state, siteSlug, pageSlug }: { state:CmsState; siteSlug: string; pageSlug: string }) {
+
   const result = resolvePublicPage(state, siteSlug, pageSlug);
   if (result.kind === "unavailable") {
     return <Notice title="Back soon" text={`${result.site.name} is temporarily unavailable. Please check again later.`} />;
@@ -37,7 +37,7 @@ export function publicHead(siteSlug: string, pageSlug: string, state: Parameters
     return { meta: [{ title: "Page not available" }, { name: "robots", content: "noindex" }] };
   }
   const { page, site } = result;
-  const canonical = `/sites/${site.slug}${page.slug === "home" ? "" : `/${page.slug}`}`;
+  const canonical = state.hostedOrigin ? state.hostedOrigin+"/"+(page.slug==="home"?"":page.slug) : `/sites/${site.slug}${page.slug === "home" ? "" : `/${page.slug}`}`;
   return {
     meta: [
       { title: page.seoTitle },
@@ -51,7 +51,7 @@ export function publicHead(siteSlug: string, pageSlug: string, state: Parameters
     scripts: [
       {
         attrs: { type: "application/ld+json" },
-        children: JSON.stringify(publicJsonLd(site, page)),
+        children: JSON.stringify(publicJsonLd(site, page,state.hostedOrigin)).replaceAll("<","\\u003c"),
       },
     ],
   };

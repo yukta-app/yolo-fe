@@ -9,10 +9,6 @@ export function normalizeDomain(value: string): string {
     .replace(/\/.*$/, "");
 }
 
-export function verificationToken(siteId: string): string {
-  return `yolo-verify-${siteId}`;
-}
-
 export function verificationTxtName(domain: string): string {
   return `_yolo.${normalizeDomain(domain)}`;
 }
@@ -20,7 +16,7 @@ export function verificationTxtName(domain: string): string {
 export function verificationFor(site: Website): DomainVerification {
   const domain = normalizeDomain(site.customDomain);
   return {
-    token: verificationToken(site.id),
+    token: "Save domain to generate token",
     txtName: verificationTxtName(domain),
     status: "unverified",
     verifiedAt: "",

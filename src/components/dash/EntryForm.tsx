@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Field } from "@/components/dash/Field";
 import { MediaPicker } from "@/components/dash/MediaPicker";
@@ -25,11 +25,11 @@ export function validateEntry(module: ModuleDef, data: Record<string, EntryValue
   return errors;
 }
 
-function FieldInput({ field, value, media, onChange }: { field: FieldDef; value: EntryValue | undefined; media: MediaFile[]; onChange: (v: EntryValue) => void }) {
+function FieldInput({ siteId,field, value, media, onChange }: { siteId:string;field: FieldDef; value: EntryValue | undefined; media: MediaFile[]; onChange: (v: EntryValue) => void }) {
   const text = typeof value === "string" ? value : value === undefined ? "" : String(value);
   if (field.type === "boolean") return <Switch checked={value === true} onCheckedChange={onChange} aria-label={field.label} />;
   if (field.type === "longtext" || field.type === "richtext") return <Textarea rows={field.type === "richtext" ? 7 : 3} value={text} onChange={(e) => onChange(e.target.value)} />;
-  if (field.type === "image") return <MediaPicker value={text} media={media} onChange={onChange} label={field.label} />;
+  if (field.type === "image") return <MediaPicker siteId={siteId} value={text} media={media} onChange={onChange} label={field.label} />;
   if (field.type === "select") {
     return (
       <Select value={text} onValueChange={onChange}>
@@ -50,30 +50,56 @@ function FieldInput({ field, value, media, onChange }: { field: FieldDef; value:
 }
 
 /** A form generated from the module's field definitions. */
-export function EntryForm({ module, entry, media, onSave, onClose }: { module: ModuleDef; entry: Entry; media: MediaFile[]; onSave: (entry: Entry) => void; onClose: () => void }) {
+export function EntryForm({ module, entry, media, onSave, onClose, initialField, onPreview }: {
+  module: ModuleDef;
+  entry: Entry;
+  media: MediaFile[];
+  onSave: (entry: Entry) => void | Promise<void>;
+  onClose: () => void;
+  initialField?: string | undefined;
+  onPreview?: (data: Entry["data"]) => void;
+}) {
   const [data, setData] = useState(entry.data);
-  const [status, setStatus] = useState<EntryStatus>(entry.status);
+  const initial = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<EntryStatus>(entry.status==="published"?"draft":entry.status);
   const [featured, setFeatured] = useState(entry.featured);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
   const isNew = Object.keys(entry.data).length === 0;
-  const save = () => {
+  const save = async () => {
+    if (saving) return;
     const found = validateEntry(module, data);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    onSave({ ...entry, data, status, featured });
+    setSaving(true);
+    try {
+      await onSave({ ...entry, data, status, featured });
+    } finally {
+      setSaving(false);
+    }
   };
   return (
-    <Sheet open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+    <Sheet open onOpenChange={(o) => { if (!o && !saving) onClose(); }}>
+      <SheetContent onOpenAutoFocus={event => {
+        const field = initial.current?.querySelector<HTMLElement>("input, textarea, button");
+        if (field) {
+          event.preventDefault();
+          field.focus();
+        }
+      }} className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         <SheetHeader className="border-b px-6 py-4">
           <SheetTitle>{isNew ? `New ${module.singular.toLowerCase()}` : `Edit ${module.singular.toLowerCase()}`}</SheetTitle>
           <SheetDescription>{module.name}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {module.fields.map((f) => (
-            <Field key={f.name} label={f.required ? `${f.label} *` : f.label} hint={errors[f.name] ?? ""}>
-              <FieldInput field={f} value={data[f.name]} media={media} onChange={(v) => setData((d) => ({ ...d, [f.name]: v }))} />
-            </Field>
+            <div key={f.name} ref={f.name === initialField ? initial : undefined}><Field label={f.required ? `${f.label} *` : f.label} hint={errors[f.name] ?? ""}>
+              <FieldInput siteId={entry.siteId} field={f} value={data[f.name]} media={media} onChange={value => {
+                const next = { ...data, [f.name]: value };
+                setData(next);
+                onPreview?.(next);
+              }} />
+            </Field></div>
           ))}
           <div className="grid gap-4 rounded-lg border bg-muted/40 p-4 sm:grid-cols-2">
             <Field label="Status">
@@ -93,8 +119,8 @@ export function EntryForm({ module, entry, media, onSave, onClose }: { module: M
           </div>
         </div>
         <SheetFooter className="flex-row justify-end gap-2 border-t px-6 py-4">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={save}>Save</Button>
+          <Button variant="outline" disabled={saving} onClick={onClose}>Cancel</Button>
+          <Button disabled={saving} onClick={save}>{status==="published"?"Publish":"Save "+status}</Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

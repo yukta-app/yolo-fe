@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { pageHead } from "@/lib/head";
-import { mutate, newId, persistForm, persistFormDelete, slugify, upsertForm } from "@/lib/cms/store";
+import { getCmsState, mutate, newId, persistForm, persistFormDelete, slugify, upsertForm } from "@/lib/cms/store";
 import type { FormDef, FormFieldType } from "@/lib/cms/types";
 import { useSiteData } from "@/lib/cms/useSite";
 import { cn } from "@/lib/utils";
@@ -21,15 +21,16 @@ export const Route = createFileRoute("/cms/$siteSlug/forms")({
   component: Forms,
 });
 
-const FIELD_TYPES: FormFieldType[] = ["text", "email", "phone", "longtext", "select"];
+const FIELD_TYPES: FormFieldType[] = ["text", "email", "phone", "longtext", "select", "file"];
 
 function parseFieldType(value: string): FormFieldType | undefined {
   return FIELD_TYPES.find((type) => type === value);
 }
 
 function save(form: FormDef) {
+  const existing=getCmsState().forms.some(item=>item.id===form.id);
   mutate((s) => upsertForm(s, form));
-  persistForm(form);
+  persistForm(form,existing);
 }
 
 function Forms() {
@@ -135,7 +136,15 @@ function Forms() {
               </div>
               <div className="space-y-2 border-t pt-4">
                 {selected.fields.map((field, i) => (
-                  <div key={field.id} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_130px_auto_auto_auto_auto] md:items-end">
+                  <div key={field.id} draggable onDragStart={event => event.dataTransfer.setData("application/x-yolo-field",field.id)}
+                    onDragOver={event => event.preventDefault()} onDrop={event => {
+                      event.preventDefault();
+                      const fields = [...selected.fields];
+                      const from = fields.findIndex(item => item.id === event.dataTransfer.getData("application/x-yolo-field"));
+                      if (from < 0 || from === i) return;
+                      const [item] = fields.splice(from,1);
+                      if (item) { fields.splice(i,0,item); save({...selected,fields}); }
+                    }} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_130px_auto_auto_auto_auto] md:items-end">
                     <Field label="Label">
                       <Input value={field.label} onChange={(e) => save({ ...selected, fields: selected.fields.map((x) => x.id === field.id ? { ...x, label: e.target.value } : x) })} />
                     </Field>

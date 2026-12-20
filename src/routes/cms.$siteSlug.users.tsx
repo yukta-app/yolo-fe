@@ -1,3 +1,4 @@
+import {Invite} from "@/components/dash/Invite";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, StatusBadge } from "@/components/dash/Shell";
@@ -17,7 +18,7 @@ function SiteUsers() {
   const users = state.users.filter((u) => u.siteIds.includes(site.id));
   return (
     <>
-      <PageHeader title="Users and permissions" description="Sample people with access to this website. Sign-in is not connected yet." />
+      <PageHeader title="Users and permissions" description="Manage access to this website." actions={<Invite tenant={site.id}/>} />
       <div className="max-w-3xl overflow-hidden rounded-xl border bg-card shadow-soft">
         <Table>
           <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Role</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
