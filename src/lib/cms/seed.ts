@@ -3,6 +3,8 @@ import { IMG } from "./images";
 import { INDUSTRIES } from "./industries";
 import { MODULES } from "./modules";
 import { makeSection } from "./sections";
+import { buildStarterEntries, starterFor } from "./starter-content";
+import { STARTER_TEMPLATES } from "./starter-templates";
 import { TEMPLATES } from "./templates";
 import type { CmsState, DomainVerification, Entry, EntryValue, MediaFile, Page, Section, Website } from "./types";
 
@@ -198,6 +200,20 @@ const pages: Page[] = [
   pg(APEX, 5, "Careers", "careers", [makeSection("rich-text", s(APEX, 5, 1), { title: "Work with us", body: "We hire carefully and invest in people. Every role includes health cover, a learning budget and flexible hours." }), makeSection("careers", s(APEX, 5, 2), {})]),
   pg(APEX, 6, "Contact", "contact", [makeSection("contact-form", s(APEX, 6, 1), { title: "Talk to our team" })]),
 ];
+
+for (const template of STARTER_TEMPLATES) {
+  const starter = starterFor(template.id);
+  const industry = INDUSTRIES.find(item => template.industries.includes(item.id));
+  if (!starter || !industry) continue;
+  const demo = site({
+    id: template.demoSiteId, name: template.name, slug: template.id, industryId: industry.id,
+    templateId: template.id, status: "published", modules: industry.modules,
+    ownerId: "u-admin", tagline: "", description: "",
+    address: "", phone: "", email: "", hours: starter.hours, createdAt: "2026-12-20",
+  });
+  websites.push(demo);
+  entries.push(...buildStarterEntries(demo, MODULES, demo.createdAt));
+}
 
 for (const w of websites) {
   if (!pages.some((p) => p.siteId === w.id)) pages.push(...buildDefaultPages(w, MODULES, w.createdAt));

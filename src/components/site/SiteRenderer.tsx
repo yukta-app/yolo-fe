@@ -62,12 +62,12 @@ function Header({ currentSlug }: { currentSlug: string }) {
   );
   return (
     <header className={cn("relative z-10 bg-site-bg text-site-fg", kit.header !== "minimal" && "border-b border-site-border")}>
-      {kit.header === "topbar" ? (
+      {kit.header === "topbar" && (site.phone || site.email || site.hours) ? (
         <div className="site-tone site-tone-dark bg-site-bg text-site-fg">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-5 py-2 text-xs @3xl:px-8">
-            <span className="flex items-center gap-1.5"><Phone className="size-3.5" />{site.phone}</span>
-            <span className="flex items-center gap-1.5"><Mail className="size-3.5" />{site.email}</span>
-            <span className="ml-auto hidden items-center gap-1.5 @3xl:flex"><Clock className="size-3.5" />{site.hours}</span>
+            {site.phone ? <span className="flex items-center gap-1.5"><Phone className="size-3.5" />{site.phone}</span> : null}
+            {site.email ? <span className="flex items-center gap-1.5"><Mail className="size-3.5" />{site.email}</span> : null}
+            {site.hours ? <span className="flex items-center gap-1.5 @3xl:ml-auto"><Clock className="size-3.5" />{site.hours}</span> : null}
           </div>
         </div>
       ) : null}

@@ -5,6 +5,8 @@ import { ArrowLeft, ArrowRight, Check, Eye, Rocket } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { buildStarterEntries, starterFor } from "@/lib/cms/starter-content";
+import { demoMode } from "@/lib/auth";
 import { Field } from "@/components/dash/Field";
 import { ModuleToggles } from "@/components/dash/ModuleToggles";
 import { ThemeEditor } from "@/components/dash/ThemeEditor";
@@ -67,6 +69,9 @@ function Wizard() {
   const industry = s.industries.find((i) => i.id === d.industryId);
   const template = s.templates.find((t) => t.id === d.templateId);
   const theme = d.theme ?? template?.theme ?? null;
+  const availableTemplates = s.templates
+    .filter(item => item.active && (industry?.templates.includes(item.id) ?? true))
+    .toSorted((a, b) => (starterFor(b.id) ? 1 : 0) - (starterFor(a.id) ? 1 : 0));
   const slugTaken = s.websites.some((w) => w.slug === d.slug);
   const owners = s.users.filter((u) => u.role === "Website Owner");
 
@@ -86,17 +91,24 @@ function Wizard() {
     const id = `site-${newId()}`;
     const today = new Date().toISOString().slice(0, 10);
     const ownerId = d.ownerMode === "invite" ? `u-${newId()}` : d.ownerId;
+    const starter = starterFor(template.id);
     const site: Website = {
       id, name: d.name.trim(), slug: d.slug, industryId: d.industryId, templateId: d.templateId, status: d.status, modules: d.modules, ownerId,
-      tagline: d.tagline, description: d.description, address: d.address, phone: d.phone, email: d.email,
-      social: { facebook: d.facebook, instagram: d.instagram, linkedin: "" }, hours: "", theme, customDomain: d.customDomain, nav: [], createdAt: today,
+      tagline: d.tagline, description: d.description || starter?.story || "", address: d.address, phone: d.phone, email: d.email,
+      social: { facebook: d.facebook, instagram: d.instagram, linkedin: "" }, hours: starter?.hours ?? "", theme, customDomain: d.customDomain, nav: [], createdAt: today,
     };
     const pages = buildDefaultPages(site, s.modules, today);
+    const entries = buildStarterEntries(site, s.modules, today);
     site.nav = navFromPages(pages);
     const invited: User = { id: ownerId, name: d.inviteName.trim(), email: d.inviteEmail.trim(), role: "Website Owner", siteIds: [id], status: "Invited" };
     setSaving(true);
     try {
-      await provisionWebsite({data:{site,pages, ...(d.ownerMode === "invite" ? {invitation:{name:invited.name,email:invited.email}} : {})}});
+      if (!demoMode) {
+        await provisionWebsite({ data: {
+          site, pages, entries,
+          ...(d.ownerMode === "invite" ? { invitation: { name: invited.name, email: invited.email } } : {}),
+        } });
+      }
     } catch {
       toast.error("Website creation failed. Check the owner and address, then try again.");
       return;
@@ -107,10 +119,14 @@ function Wizard() {
       const users = d.ownerMode === "invite"
         ? [...st.users, invited]
         : st.users.map((u) => (u.id === ownerId ? { ...u, siteIds: [...u.siteIds, id] } : u));
-      return logActivity({ ...st, websites: [site, ...st.websites], pages: [...st.pages, ...pages], users }, { actor: "Platform Admin", action: "created the website", target: site.name, at: `${today} now` }, `a-${id}`);
+      return logActivity({ ...st, websites: [site, ...st.websites], pages: [...st.pages, ...pages], entries: [...st.entries, ...entries], users }, { actor: "Platform Admin", action: "created the website", target: site.name, at: `${today} now` }, `a-${id}`);
     });
     toast.success(`${site.name} created`, { description: d.status === "published" ? "It is live at its test address." : "Saved as a draft." });
-    void navigate({ to: "/admin/websites/$siteId", params: { siteId: id } });
+    if (starter) {
+      await navigate({ to: "/cms/$siteSlug/pages", params: { siteSlug: site.slug } });
+    } else {
+      await navigate({ to: "/admin/websites/$siteId", params: { siteId: id } });
+    }
   };
 
   return (
@@ -159,7 +175,7 @@ function Wizard() {
             <h2 className="text-lg font-semibold">Choose a template</h2>
             <p className="mb-5 text-sm text-muted-foreground">Templates that suit {industry?.name}. The template can be changed later without losing content.</p>
             <div className="grid gap-5 md:grid-cols-2">
-              {s.templates.filter((t) => t.active && (industry?.templates.includes(t.id) ?? true)).map((t) => (
+              {availableTemplates.map((t) => (
                 <article key={t.id} className={cn("overflow-hidden rounded-xl border bg-card shadow-soft", d.templateId === t.id && "border-brand ring-2 ring-brand/30")}>
                   <TemplateThumb state={s} template={t} />
                   <div className="p-4">

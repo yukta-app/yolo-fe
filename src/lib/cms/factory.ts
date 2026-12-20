@@ -1,3 +1,4 @@
+import { starterPageContent } from "./starter-content";
 import { makeSection, sectionDefForModule } from "./sections";
 import type { ModuleDef, Page, Section, Website } from "./types";
 
@@ -18,7 +19,7 @@ function page(site: Website, n: number, title: string, slug: string, sections: S
     title,
     slug,
     status: "published",
-    seoTitle: slug === "home" ? `${site.name} — ${site.tagline}` : `${title} | ${site.name}`,
+    seoTitle: slug === "home" ? [site.name, site.tagline].filter(Boolean).join(" — ") : `${title} | ${site.name}`,
     seoDescription: site.description,
     sections,
     updatedAt: at,
@@ -27,6 +28,8 @@ function page(site: Website, n: number, title: string, slug: string, sections: S
 
 /** Starter pages for a new website: Home, About, one page per enabled module (up to four) and Contact. */
 export function buildDefaultPages(site: Website, modules: ModuleDef[], at: string): Page[] {
+  const starterPages = starterPageContent(site, modules);
+  if (starterPages) return starterPages.map((starter, index) => page(site, index + 1, starter.title, starter.slug, starter.sections, at));
   const enabled = site.modules
     .map((id) => modules.find((m) => m.id === id))
     .filter((m): m is ModuleDef => m !== undefined && sectionDefForModule(m.id) !== undefined);

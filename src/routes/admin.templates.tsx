@@ -11,7 +11,7 @@ import { pageHead } from "@/lib/head";
 import { mutate, persistTemplatePatch, useCms } from "@/lib/cms/store";
 
 export const Route = createFileRoute("/admin/templates")({
-  head: () => pageHead("Templates", "Eight distinct website designs that all read the same content structure."),
+  head: () => pageHead("Templates", "Browse website designs and preview their starter content."),
   component: Templates,
 });
 

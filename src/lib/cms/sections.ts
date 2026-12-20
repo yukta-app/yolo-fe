@@ -74,6 +74,7 @@ export const SECTION_DEFS: SectionDef[] = [
   def("Education", "principals-message", "Principal's Message", "imageText", "A personal welcome from the head of school.", { variant: "image-left", eyebrow: "Principal's message", title: "A warm welcome", body: "Share the school's values and vision in the principal's own words." }),
   def("Education", "faculty-grid", "Faculty Grid", "collection", "Published teachers from the Faculty module.", { variant: "people", title: "Our faculty" }, "faculty"),
   def("Education", "academic-programs", "Academic Programs", "collection", "Programs from the Courses module.", { variant: "cards", title: "Academic programs" }, "courses"),
+  def("Education", "admissions-info", "Admissions Information", "collection", "Requirements, deadlines and steps from the Admissions module.", { variant: "list", title: "Admissions information" }, "admissions"),
   def("Education", "admission-cta", "Admission CTA", "cta", "Invite families to apply.", { variant: "boxed", title: "Admissions are open", subtitle: "Applications for the new session are being accepted now.", buttonLabel: "How to apply", buttonHref: "admissions" }),
   def("Education", "academic-achievements", "Academic Achievements", "collection", "Awards from the Achievements module.", { variant: "cards", title: "Achievements" }, "achievements"),
   def("Education", "school-facilities", "School Facilities", "collection", "Labs, library and grounds from the Facilities module.", { variant: "cards", title: "Facilities" }, "facilities"),

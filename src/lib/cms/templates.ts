@@ -1,3 +1,4 @@
+import { STARTER_TEMPLATES } from "./starter-templates";
 import type { TemplateDef, Theme } from "./types";
 
 function theme(
@@ -29,6 +30,7 @@ export const FONT_OPTIONS = [
 ];
 
 export const TEMPLATES: TemplateDef[] = [
+  ...STARTER_TEMPLATES,
   {
     id: "academic-classic",
     name: "Academic Classic",
