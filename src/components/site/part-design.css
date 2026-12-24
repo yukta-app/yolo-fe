@@ -91,7 +91,7 @@
   outline-offset: 2px;
 }
 
-.site-root header:is([data-active-link="underline"],[data-active-link="both"]) nav .site-nav-link:is(.current-page, :hover, :focus-visible) {
+.site-root header:is([data-active-link="underline"],[data-active-link="both"]):not([data-header-hover="underline"]) nav .site-nav-link:is(.current-page, :hover, :focus-visible) {
   text-decoration: underline 2px;
   text-underline-offset: .42em;
   text-decoration-skip-ink: none;

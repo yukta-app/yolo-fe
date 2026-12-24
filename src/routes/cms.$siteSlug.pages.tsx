@@ -196,7 +196,15 @@ function Pages() {
   };
   return (
     <>
-      <PageHeader title="Pages" description="Edit your draft here. Publish when you’re ready to share it." actions={<Button asChild variant="outline"><Link to="/preview/$siteSlug" params={{ siteSlug }}><Eye />Preview site</Link></Button>} />
+      <PageHeader
+        title="Pages"
+        description="Edit your draft here. Publish when you’re ready to share it."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/preview/$siteSlug" params={{ siteSlug }} search={{ from: "pages" }}><Eye />Preview site</Link>
+          </Button>
+        }
+      />
       <div data-visual-controls className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-soft">
         <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
           <FileText className="ml-1 size-5 shrink-0 text-muted-foreground" />

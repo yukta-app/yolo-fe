@@ -10,6 +10,7 @@ import {
   activeLinkStyles,
   layoutFor,
   layouts,
+  underlineThicknessRange,
   type DesignPart,
   type PartDesign,
 } from "@/lib/cms/design";
@@ -100,12 +101,14 @@ function Range({
   value,
   min,
   max,
+  step = 2,
   change,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
+  step?: number;
   change: (value: number) => void;
 }) {
   return (
@@ -119,7 +122,7 @@ function Range({
         type="range"
         min={min}
         max={max}
-        step={2}
+        step={step}
         value={value}
         onChange={(e) => change(e.target.valueAsNumber)}
       />
@@ -249,6 +252,16 @@ export function DesignEditor({
             value={design.headerHover}
             change={(headerHover) => update({ headerHover })}
           />
+          {design.headerHover === "underline" ? (
+            <Range
+              label="Underline thickness"
+              value={design.underlineThickness ?? underlineThicknessRange.min}
+              min={underlineThicknessRange.min}
+              max={underlineThicknessRange.max}
+              step={1}
+              change={(underlineThickness) => update({ underlineThickness })}
+            />
+          ) : null}
           {theme.logoUrl ? (
             <>
               <Range

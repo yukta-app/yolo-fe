@@ -2,7 +2,7 @@ export const motionOptions = {
   headerHover: {
     label: "Link hover animation",
     initial: "none",
-    choices: { none: "None", fade: "Fade", lift: "Lift", grow: "Grow" },
+    choices: { none: "None", fade: "Fade", lift: "Lift", grow: "Grow", underline: "Left-to-right underline wipe" },
   },
   photoHover: {
     label: "Photo hover animation",

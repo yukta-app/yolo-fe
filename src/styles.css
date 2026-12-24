@@ -193,6 +193,34 @@
   --site-border: color-mix(in oklab, var(--site-fg) 15%, var(--site-bg));
 }
 
+[data-header-hover="underline"] .site-nav-label {
+  position: relative;
+  display: inline-block;
+  padding-bottom: calc(5px + var(--header-underline-thickness, 1px));
+}
+
+[data-header-hover="underline"] .site-nav-label::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 3px;
+  width: 0;
+  height: var(--header-underline-thickness, 1px);
+  background: currentColor;
+  pointer-events: none;
+  transition: width .3s;
+}
+
+[data-header-hover="underline"] .site-nav-link:is(:hover, :focus-visible, .current-page) > .site-nav-label::after {
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-header-hover="underline"] .site-nav-label::after {
+    transition: none;
+  }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

@@ -10,5 +10,8 @@ export function partStyle(design: PartDesign | undefined) {
     style["--site-on-primary"] = contrastOn(design.accent);
   }
   if (design?.padding !== undefined) style["--part-padding"] = design.padding + "px";
+  if (design?.underlineThickness !== undefined) {
+    style["--header-underline-thickness"] = design.underlineThickness + "px";
+  }
   return style;
 }

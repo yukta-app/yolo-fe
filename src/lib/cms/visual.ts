@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { FONT_OPTIONS } from "./templates";
 import type { NavItem, Section } from "./types";
 
 export type SectionElement =
@@ -62,10 +63,21 @@ export interface StyleField {
   color?: boolean;
 }
 
+const fontFamily = { key: "fontFamily", label: "Font family", options: ["Heading font", "Body font", "Arial", "Georgia", "Verdana", "Courier New"] } satisfies StyleField;
+const fontSize: StyleField = { key: "fontSize", label: "Font size (px)", unit: "px", min: 8, max: 200 };
+const fontWeight: StyleField = { key: "fontWeight", label: "Font weight", options: ["300", "400", "500", "600", "700", "800", "900"] };
+
+export const photoTitleElement = { kind: "text", key: "photoTitle" } satisfies SectionElement;
+
+const photoTitleTypography: StyleField[] = [
+  { ...fontFamily, label: "Photo title font", options: [...fontFamily.options, ...FONT_OPTIONS] },
+  { key: "fontStyle", label: "Photo title type", options: ["normal", "italic"] },
+  { ...fontWeight, label: "Photo title weight" },
+  { ...fontSize, label: "Photo title size (px)" },
+];
+
 const typography: StyleField[] = [
-  { key: "fontFamily", label: "Font family", options: ["Heading font", "Body font", "Arial", "Georgia", "Verdana", "Courier New"] },
-  { key: "fontSize", label: "Font size (px)", unit: "px", min: 8, max: 200 },
-  { key: "fontWeight", label: "Font weight", options: ["300", "400", "500", "600", "700", "800", "900"] },
+  fontFamily, fontSize, fontWeight,
   { key: "color", label: "Text color", color: true },
   { key: "textAlign", label: "Text alignment", options: ["left", "center", "right", "justify"] },
   { key: "lineHeight", label: "Line height", unit: "", min: 0.8, max: 4 },
@@ -103,6 +115,7 @@ const fieldsByKind: Record<SectionElement["kind"], StyleField[]> = {
 };
 
 export function styleFields(element: SectionElement) {
+  if (element.kind === "text" && element.key === photoTitleElement.key) return photoTitleTypography;
   return fieldsByKind[element.kind];
 }
 

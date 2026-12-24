@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { VARIANTS, VARIANT_LABELS } from "@/lib/cms/sections";
 import type { FormDef, MediaFile, ModuleDef, Page, Section } from "@/lib/cms/types";
-import { styleFields, styleProp, type SectionElement, type StyleField } from "@/lib/cms/visual";
+import { photoTitleElement, styleFields, styleProp, type SectionElement, type StyleField } from "@/lib/cms/visual";
 
 const TONES = ["default", "muted", "primary", "dark"] satisfies Section["tone"][];
 const SELECT = "w-full rounded-md border bg-card p-2 text-sm";
@@ -176,6 +176,7 @@ export function SectionFields(props: SectionFieldsProps) {
           {photoTitleStyles.map(style=><option key={style.id} value={style.id}>{style.label}</option>)}
         </select>
       </Field>
+      <Styles section={section} patch={patch} element={photoTitleElement} />
       <MotionSelect setting="galleryEntrance" value={section.props["galleryEntrance"]} change={propChange(patch,"galleryEntrance")}/>
       <MotionSelect setting="photoHover" value={section.props["photoHover"]} change={propChange(patch,"photoHover")}/>
     </>}

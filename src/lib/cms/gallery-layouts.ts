@@ -7,7 +7,7 @@ export const galleryLayouts = [
 
 export const photoTitleStyles = [
   { id: "below", label: "Below photo · left aligned" },
-  { id: "center", label: "Below photo · centered italic" },
+  { id: "center", label: "Below photo · centered" },
   { id: "above", label: "Above photo" },
   { id: "overlay", label: "Over photo" },
   { id: "hover", label: "Reveal on hover or focus" },

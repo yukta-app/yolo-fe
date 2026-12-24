@@ -32,11 +32,13 @@ function MenuLink({item, currentSlug, floating=false, linkStyle}: {item:NavItem;
   const { editing } = useSite();
   const attributes = editorAttributes(editing, { scope: "nav", id: item.id });
   const current=item.pageSlug===currentSlug;
-  const link = <SiteLink {...attributes} aria-current={current?"page":undefined} slug={item.pageSlug} className={cn("site-nav-link",linkStyle,current && "current-page")}>{item.label}</SiteLink>;
+  const link = <SiteLink {...attributes} aria-current={current?"page":undefined} slug={item.pageSlug} className={cn("site-nav-link",linkStyle,current && "current-page")}><span className="site-nav-label">{item.label}</span></SiteLink>;
   if (!item.children?.length) return link;
   return <details className="relative">
     <summary data-editor-disclosure={editing || undefined} className={cn("site-nav-link",linkStyle, "cursor-pointer list-none",containsPage(item,currentSlug) && "current-page")}>
-      {editing ? <><span {...attributes}>{item.label}</span> <span aria-label="Toggle submenu">▾</span></> : <>{item.label} ▾</>}
+      <span className="site-nav-label">
+        {editing ? <><span {...attributes}>{item.label}</span> <span aria-label="Toggle submenu">▾</span></> : <>{item.label} ▾</>}
+      </span>
     </summary>
     <div className={cn("flex flex-col gap-2 border-l border-site-border bg-site-bg p-3",floating && "absolute top-full z-30 max-h-[65vh] min-w-52 overflow-auto rounded-(--site-radius) border shadow-lg")}>
       {link}
@@ -284,7 +286,9 @@ export function SiteRenderer({ state, site, page, mode, previewPart, onNavigate,
   };
   const part = mode === "preview" ? previewPart : undefined;
   const sections = page.sections.filter((s) => !s.hidden && (part !== "contact" || s.type === "contact"));
-  const customHeader = Object.keys(t.design?.header ?? {}).some(key => key !== "activeLink" && key !== "headerHover");
+  const customHeader = Object.keys(t.design?.header ?? {}).some(
+    (key) => key !== "activeLink" && key !== "headerHover" && key !== "underlineThickness",
+  );
   const firstHero = sections.findIndex((s) => s.type === "hero");
   return (
     <SiteProvider value={view}>

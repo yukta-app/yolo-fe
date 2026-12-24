@@ -18,9 +18,12 @@ export const activeLinkStyles = [
   { id: "filled", label: "Filled background" },
 ];
 
+export const underlineThicknessRange = { min: 1, max: 5 };
+
 export interface PartDesign {
   activeLink?: string;
   headerHover?: string;
+  underlineThickness?: number;
   layout?: string;
   background?: string;
   text?: string;
@@ -94,6 +97,14 @@ export function validDesign(value: unknown) {
         );
       if (key === "activeLink")
         return part === "header" && activeLinkStyles.some((style) => style.id === v);
+      if (key === "underlineThickness")
+        return (
+          part === "header" &&
+          typeof v === "number" &&
+          Number.isInteger(v) &&
+          v >= underlineThicknessRange.min &&
+          v <= underlineThicknessRange.max
+        );
       if (key === "actionIcon")
         return part !== "footer" && typeof v === "string" && /^[a-z0-9-]{1,80}$/.test(v);
       if (key === "actionIconPosition") return part !== "footer" && (v === "left" || v === "right");

@@ -1,6 +1,7 @@
 import { motionValue } from "@/lib/cms/motion-options";
 import { galleryLayouts, photoTitleStyle } from "@/lib/cms/gallery-layouts";
 import { isBoutique } from "@/lib/cms/starter-templates";
+import { photoTitleElement, sectionStyle } from "@/lib/cms/visual";
 import { SectionButtonContent } from "./ButtonContent";
 import { ArrowDown, ChevronLeft, ChevronRight, Leaf, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -132,14 +133,15 @@ function Dish({ entry }: { entry: Entry }) {
 function Album({
   items,
   layout,
-  titleStyle,
+  section,
 }: {
   items: Entry[];
   layout: string;
-  titleStyle: string | undefined;
+  section: Section;
 }) {
   const { editing, site } = useSite();
-  const titles = photoTitleStyle(titleStyle, isBoutique(site.templateId));
+  const titles = photoTitleStyle(section.props["photoTitleStyle"], isBoutique(site.templateId));
+  const titleTypography = sectionStyle(section, photoTitleElement);
   const style = galleryLayouts.find((item) => item.id === layout)?.id ?? "grid";
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef(0);
@@ -182,6 +184,7 @@ function Album({
               <span
                 {...editorAttributes(editing, { scope: "entry", id: entry.id, field: "title" })}
                 className="album-title"
+                style={titleTypography}
               >
                 {value(entry, "title")}
               </span>
@@ -209,7 +212,7 @@ function Album({
         {active ? (
           <figure key={active.id}>
             <img src={value(active, "image")} alt={value(active, "title")} />
-            <figcaption aria-live="polite">
+            <figcaption aria-live="polite" style={titleTypography}>
               {value(active, "caption") || value(active, "title")}
             </figcaption>
           </figure>
@@ -297,7 +300,7 @@ export function BoutiqueCollection({
         {!visible.length ? (
           <p>Nothing to show yet.</p>
         ) : gallery ? (
-          <Album items={visible} layout={layout} titleStyle={section.props["photoTitleStyle"]} />
+          <Album items={visible} layout={layout} section={section} />
         ) : (
           <div className={limited ? "mx-auto max-w-3xl" : "grid gap-x-14 @4xl:grid-cols-2"}>
             {visible.map((entry) => (

@@ -110,9 +110,17 @@ function CmsLayout() {
               <StatusBadge status={site.status} />
               <span className="hidden truncate text-sm text-muted-foreground sm:block">/sites/{site.slug}</span>
             </div>
-            <Button asChild variant="outline" size="sm"><Link to="/preview/$siteSlug" params={{ siteSlug }}><Eye />Preview</Link></Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/preview/$siteSlug" params={{ siteSlug }} search={isActive("/cms/$siteSlug/pages") ? { from: "pages" } : {}}>
+                <Eye />Preview
+              </Link>
+            </Button>
             {site.status === "published" ? (
-              <Button asChild size="sm"><Link to="/sites/$siteSlug" params={{ siteSlug }}><Globe />View site</Link></Button>
+              <Button asChild size="sm">
+                <Link to="/sites/$siteSlug" params={{ siteSlug }} target="_blank" rel="noopener noreferrer">
+                  <Globe />View site
+                </Link>
+              </Button>
             ) : null}
           </>
         ) : null
