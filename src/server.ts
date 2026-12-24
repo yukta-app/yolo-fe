@@ -3,6 +3,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { legacyTemplateImage } from "./lib/cms/images";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -51,7 +52,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (new URL(request.url).pathname.startsWith("/api/")) return await proxyApi(request);
+      const url = new URL(request.url);
+      if (url.pathname.startsWith("/api/")) return await proxyApi(request);
+      if (request.method === "GET" || request.method === "HEAD") {
+        const image = legacyTemplateImage(url.pathname);
+        if (image) return Response.redirect(new URL(image, url), 307);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

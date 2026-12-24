@@ -12,16 +12,35 @@ import schoolLibrary from "@/assets/school-library.jpg.asset.json";
 import schoolSports from "@/assets/school-sports.jpg.asset.json";
 
 export const IMG = {
-  cafeCroissant: cafeCroissant.url,
-  cafeHero: cafeHero.url,
-  cafeLatte: cafeLatte.url,
-  cafePourover: cafePourover.url,
-  cafeToast: cafeToast.url,
-  corpHero: corpHero.url,
-  corpProject: corpProject.url,
-  corpTeam: corpTeam.url,
-  schoolClassroom: schoolClassroom.url,
-  schoolHero: schoolHero.url,
-  schoolLibrary: schoolLibrary.url,
-  schoolSports: schoolSports.url,
+  cafeCroissant: "/template-photos/sunday-pastry.webp",
+  cafeHero: "/template-photos/nightjar-room.webp",
+  cafeLatte: "/template-photos/nightjar-espresso.webp",
+  cafePourover: "/template-photos/sunday-counter.webp",
+  cafeToast: "/template-photos/sunday-pastry.webp",
+  corpHero: "/template-photos/meridian-campus.webp",
+  corpProject: "/template-photos/meridian-studio.webp",
+  corpTeam: "/template-photos/meridian-studio.webp",
+  schoolClassroom: "/template-photos/meridian-studio.webp",
+  schoolHero: "/template-photos/laurel-campus.webp",
+  schoolLibrary: "/template-photos/laurel-library.webp",
+  schoolSports: "/template-photos/meridian-campus.webp",
 };
+
+const legacyTemplateImages = new Map([
+  [cafeCroissant.url, IMG.cafeCroissant],
+  [cafeHero.url, IMG.cafeHero],
+  [cafeLatte.url, IMG.cafeLatte],
+  [cafePourover.url, IMG.cafePourover],
+  [cafeToast.url, IMG.cafeToast],
+  [corpHero.url, IMG.corpHero],
+  [corpProject.url, IMG.corpProject],
+  [corpTeam.url, IMG.corpTeam],
+  [schoolClassroom.url, IMG.schoolClassroom],
+  [schoolHero.url, IMG.schoolHero],
+  [schoolLibrary.url, IMG.schoolLibrary],
+  [schoolSports.url, IMG.schoolSports],
+]);
+
+export function legacyTemplateImage(pathname: string) {
+  return legacyTemplateImages.get(pathname);
+}
