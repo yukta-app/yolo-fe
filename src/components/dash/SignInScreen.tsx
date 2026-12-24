@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { BrandMark } from "./Shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { apiPost } from "@/lib/api";
+import { apiPost, signInError } from "@/lib/api";
 
 export const SIGN_IN_TAGLINE = "One platform. Every organization.";
 
@@ -85,9 +85,9 @@ export function SignInScreen({ checking = false, message, canSignOut = false }: 
     try {
       await apiPost("/session/login", { email, password });
       window.location.reload();
-    } catch {
+    } catch (error) {
       setBusy(false);
-      setError("Couldn’t sign in. Check your email and password and try again.");
+      setError(signInError(error));
     }
   }
 

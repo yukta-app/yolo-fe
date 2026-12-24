@@ -31,6 +31,9 @@ export async function proxyApi(request: Request): Promise<Response> {
   };
   try {
     const upstream = await fetch(API_URL + pathname.slice(4) + search, init);
+    if (pathname === "/api/session/login" && !upstream.ok) {
+      console.warn("Login rejected by upstream", upstream.status, "dashboard origin", origin);
+    }
     const outgoing = new Headers({
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
@@ -44,7 +47,11 @@ export async function proxyApi(request: Request): Promise<Response> {
       if (cookie?.startsWith("yolo_session=")) outgoing.set("set-cookie", cookie);
     }
     return new Response(upstream.body, { status: upstream.status, headers: outgoing });
-  } catch {
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    const code =
+      cause && typeof cause === "object" && "code" in cause ? cause.code : "request failed";
+    console.error("API proxy unavailable. Check BACKEND_API_URL.", code);
     return Response.json({ message: "Backend unavailable" }, { status: 502 });
   }
 }

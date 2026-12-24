@@ -14,6 +14,15 @@ if (process.env["VERCEL"] === "1" && !process.env["VITE_PLATFORM_HOST"]) {
   if (host) process.env["VITE_PLATFORM_HOST"] = host;
 }
 
+// Only this production dashboard has a known default backend. An explicit
+// BACKEND_API_URL still takes priority at runtime.
+if (
+  process.env["VERCEL_ENV"] === "production" &&
+  process.env["VERCEL_PROJECT_PRODUCTION_URL"] === "yolo-fe-zeta.vercel.app"
+) {
+  process.env["VITE_API_URL"] ||= "https://yolo-be-twpt.onrender.com/api";
+}
+
 export default defineConfig({
   plugins: [
     tsConfigPaths(),
