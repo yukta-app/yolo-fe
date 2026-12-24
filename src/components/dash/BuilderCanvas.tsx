@@ -25,7 +25,7 @@ export function BuilderCanvas({
   const width = DEVICE_WIDTH[device];
   const scale = Math.min(1, (available || width) / width);
   return (
-    <div className="min-w-0 self-start overflow-hidden rounded-xl border bg-muted/30 shadow-soft xl:sticky xl:top-4">
+    <div className="min-w-0 self-start overflow-hidden rounded-xl border bg-muted/30 shadow-soft xl:sticky xl:top-20">
       <div data-visual-controls className="flex flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2">
         <DeviceToggle value={device} onChange={setDevice} />
         {controls}
@@ -36,7 +36,7 @@ export function BuilderCanvas({
       <div
         data-builder-scroll
         ref={frame}
-        className="max-h-[75vh] overflow-auto"
+        className="max-h-[calc(100dvh-15rem)] min-h-52 overflow-auto"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           const target = event.target instanceof Element ? event.target.closest("[data-section-id]") : null;
@@ -48,7 +48,7 @@ export function BuilderCanvas({
         </div>
       </div>
       <p className="border-t p-2 text-center text-xs text-muted-foreground">
-        Drop before a section or on the footer to append
+        Select a section to edit it, or drag a new section here.
       </p>
     </div>
   );

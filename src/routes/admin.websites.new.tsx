@@ -1,5 +1,6 @@
-
-import { provisionWebsite } from "@/lib/cms/provision";
+import { contactForm } from "@/lib/cms/contact-form";
+import { WebsitePhoto } from "@/components/dash/WebsitePhoto";
+import { applyPhotos, provisionWebsite, provisionWithPhotos } from "@/lib/cms/provision";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Eye, Rocket } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { toast } from "sonner";
 import { buildStarterEntries, starterFor } from "@/lib/cms/starter-content";
 import { demoMode } from "@/lib/auth";
 import { Field } from "@/components/dash/Field";
-import { ModuleToggles } from "@/components/dash/ModuleToggles";
+import { ModuleToggles, RecommendedPages } from "@/components/dash/ModuleToggles";
 import { ThemeEditor } from "@/components/dash/ThemeEditor";
 import { TemplatePreviewDialog } from "@/components/dash/TemplatePreviewDialog";
 import { TemplateThumb } from "@/components/dash/TemplateThumb";
@@ -20,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { pageHead } from "@/lib/head";
 import { buildDefaultPages, logActivity, mutate, navFromPages, newId, slugify, useCms } from "@/lib/cms/store";
-import type { Theme, User, Website } from "@/lib/cms/types";
+import type { MediaFile, Theme, User, Website } from "@/lib/cms/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/websites/new")({
@@ -61,6 +62,9 @@ const EMPTY: Draft = {
 function Wizard() {
   const s = useCms();
   const navigate = useNavigate();
+  const [logo, setLogo] = useState<File | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
+  const [sitePages, setSitePages] = useState({ about: true, contact: true });
   const [step, setStep] = useState(0);
   const [d, setD] = useState<Draft>(EMPTY);
   const [previewing, setPreviewing] = useState<string>("");
@@ -97,20 +101,33 @@ function Wizard() {
       tagline: d.tagline, description: d.description || starter?.story || "", address: d.address, phone: d.phone, email: d.email,
       social: { facebook: d.facebook, instagram: d.instagram, linkedin: "" }, hours: starter?.hours ?? "", theme, customDomain: d.customDomain, nav: [], createdAt: today,
     };
-    const pages = buildDefaultPages(site, s.modules, today);
+    const pages = buildDefaultPages(site, s.modules, today, sitePages);
+    const contact = pages.find(page => page.slug === "contact")?.sections.find(section => section.type === "contact");
+    const form = contact ? contactForm(site, newId()) : undefined;
+    if (contact && form) contact.props["formId"] = form.id;
     const entries = buildStarterEntries(site, s.modules, today);
     site.nav = navFromPages(pages);
     const invited: User = { id: ownerId, name: d.inviteName.trim(), email: d.inviteEmail.trim(), role: "Website Owner", siteIds: [id], status: "Invited" };
+    const input = { site, pages, entries, ...(form ? { contactFormId: form.id } : {}),
+      ...(d.ownerMode === "invite" ? { invitation: { name: invited.name, email: invited.email } } : {}),
+    };
+    let photos: MediaFile[] = [];
     setSaving(true);
     try {
-      if (!demoMode) {
-        await provisionWebsite({ data: {
-          site, pages, entries,
-          ...(d.ownerMode === "invite" ? { invitation: { name: invited.name, email: invited.email } } : {}),
-        } });
+      if (demoMode) {
+        applyPhotos(site, pages, logo ? URL.createObjectURL(logo) : undefined, cover ? URL.createObjectURL(cover) : undefined);
+      } else if (logo || cover) {
+        photos = await provisionWithPhotos(input, logo, cover);
+        applyPhotos(site, pages, photos.find(item => item.folder === "Logo")?.url, photos.find(item => item.folder === "Cover")?.url);
+      } else {
+        await provisionWebsite({ data: input });
       }
-    } catch {
-      toast.error("Website creation failed. Check the owner and address, then try again.");
+    } catch (error) {
+      if (error instanceof Error && /^API (502|503):/.test(error.message)) {
+        toast.error("Photo upload failed. Check the Cloudinary settings on the API server and try again.");
+      } else {
+        toast.error("Website creation failed. Check the owner, address and selected images.");
+      }
       return;
     } finally {
       setSaving(false);
@@ -119,7 +136,7 @@ function Wizard() {
       const users = d.ownerMode === "invite"
         ? [...st.users, invited]
         : st.users.map((u) => (u.id === ownerId ? { ...u, siteIds: [...u.siteIds, id] } : u));
-      return logActivity({ ...st, websites: [site, ...st.websites], pages: [...st.pages, ...pages], entries: [...st.entries, ...entries], users }, { actor: "Platform Admin", action: "created the website", target: site.name, at: `${today} now` }, `a-${id}`);
+      return logActivity({ ...st, forms: form ? [...st.forms, form] : st.forms, media: [...photos, ...st.media], websites: [site, ...st.websites], pages: [...st.pages, ...pages], entries: [...st.entries, ...entries], users }, { actor: "Platform Admin", action: "created the website", target: site.name, at: `${today} now` }, `a-${id}`);
     });
     toast.success(`${site.name} created`, { description: d.status === "published" ? "It is live at its test address." : "Saved as a draft." });
     if (starter) {
@@ -137,7 +154,7 @@ function Wizard() {
       <ol className="mt-6 flex gap-1.5 overflow-x-auto pb-1">
         {STEPS.map((label, i) => (
           <li key={label} className="min-w-24 flex-1">
-            <button type="button" disabled={i > step} onClick={() => setStep(i)} className="w-full text-left disabled:cursor-not-allowed" aria-current={i === step ? "step" : undefined}>
+            <button type="button" disabled={saving || i > step} onClick={() => setStep(i)} className="w-full text-left disabled:cursor-not-allowed" aria-current={i === step ? "step" : undefined}>
               <span className={cn("block h-1 rounded-full", i < step ? "bg-foreground" : i === step ? "bg-brand" : "bg-border")} />
               <span className={cn("mt-2 flex items-center gap-1.5 text-xs font-medium", i === step ? "text-foreground" : "text-muted-foreground")}>
                 {i < step ? <Check className="size-3.5" /> : <span>{i + 1}.</span>}{label}
@@ -202,6 +219,13 @@ function Wizard() {
           <>
             <h2 className="mb-5 text-lg font-semibold">Website information</h2>
             <div className="grid gap-5 rounded-xl border bg-card p-5 md:grid-cols-2">
+              <div className="space-y-3 border-b pb-5 md:col-span-2">
+                <div className="grid gap-5 sm:grid-cols-[1fr_1.6fr]">
+                  <WebsitePhoto label="Header logo" file={logo} change={setLogo} logo/>
+                  <WebsitePhoto label="Homepage cover" file={cover} change={setCover}/>
+                </div>
+                <p className="text-xs text-muted-foreground">Optional · JPEG, PNG or WebP · Up to 10 MB each. {demoMode ? "Demo photos stay in this browser session." : "Photos upload when you create the website."}</p>
+              </div>
               <Field label="Organization / website name">
                 <Input value={d.name} placeholder="Sunrise Academy" onChange={(e) => set({ name: e.target.value, ...(d.slugTouched ? {} : { slug: slugify(e.target.value).replace(/-/g, "") }) })} />
               </Field>
@@ -220,8 +244,8 @@ function Wizard() {
         {step === 3 ? (
           <>
             <h2 className="text-lg font-semibold">Content modules</h2>
-            <p className="mb-5 text-sm text-muted-foreground">Modules recommended for {industry?.name} are switched on. The owner's dashboard only shows the modules enabled here.</p>
-            <ModuleToggles modules={s.modules} enabled={d.modules} recommended={industry?.modules ?? []} onToggle={(id, on) => set({ modules: on ? [...d.modules, id] : d.modules.filter((m) => m !== id) })} />
+            <p className="mb-5 text-sm text-muted-foreground">About and Contact are recommended for every website. Edit them in Pages after creation. We’ve also selected modules for {industry?.name}.</p>
+            <ModuleToggles universalPages={<RecommendedPages pages={sitePages} onChange={setSitePages}/>} modules={s.modules} enabled={d.modules} recommended={industry?.modules ?? []} onToggle={(id, on) => set({ modules: on ? [...d.modules, id] : d.modules.filter((m) => m !== id) })} />
           </>
         ) : null}
 
@@ -286,8 +310,10 @@ function Wizard() {
               <dl className="space-y-3 rounded-xl border bg-card p-5 text-sm">
                 {[
                   ["Website", d.name],
+                  ["Photos", [logo ? "Logo" : "", cover ? "Cover" : ""].filter(Boolean).join(" & ") || "Template defaults"],
                   ["Industry", industry?.name ?? ""],
                   ["Template", template?.name ?? ""],
+                  ["Recommended pages", [sitePages.about ? "About" : "", sitePages.contact ? "Contact" : ""].filter(Boolean).join(", ") || "None"],
                   ["Modules", `${d.modules.length} enabled`],
                   ["Owner", d.ownerMode === "invite" ? `${d.inviteName} (invited)` : owners.find((u) => u.id === d.ownerId)?.name ?? ""],
                 ].map(([k, v]) => (
@@ -303,12 +329,12 @@ function Wizard() {
       </div>
 
       <div className="sticky bottom-0 mt-8 flex items-center justify-between gap-4 border-t bg-background/90 py-4 backdrop-blur">
-        <Button variant="outline" disabled={step === 0} onClick={() => setStep((v) => v - 1)}><ArrowLeft />Back</Button>
+        <Button variant="outline" disabled={saving || step === 0} onClick={() => setStep((v) => v - 1)}><ArrowLeft />Back</Button>
         <p role="status" className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">{problem}</p>
         {step < STEPS.length - 1 ? (
           <Button disabled={problem !== ""} onClick={() => setStep((v) => v + 1)}>Continue<ArrowRight /></Button>
         ) : (
-          <Button disabled={saving || problem !== ""} onClick={create}><Rocket />Create website</Button>
+          <Button disabled={saving || problem !== ""} onClick={create}><Rocket />{saving ? "Creating website…" : "Create website"}</Button>
         )}
       </div>
     </div>

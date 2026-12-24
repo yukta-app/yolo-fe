@@ -1,3 +1,5 @@
+import type { ThemeScale } from "./theme-settings";
+import type { DesignPart, PartDesign } from "./design";
 export const FIELD_TYPES = [
   "text",
   "longtext",
@@ -74,6 +76,9 @@ export interface Entry {
 }
 
 export interface Theme {
+  scale?: Partial<ThemeScale>;
+  design?: Partial<Record<DesignPart, PartDesign>>;
+  logoUrl?: string;
   primary: string;
   secondary: string;
   accent: string;

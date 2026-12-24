@@ -1,3 +1,4 @@
+import { themeWithLogo } from "@/lib/cms/branding";
 import { toast } from "sonner";
 import { demoMode } from "../auth";
 import { emptyPublicState } from "./live";
@@ -5,7 +6,7 @@ import { useSyncExternalStore } from "react";
 
 import { SEED } from "./seed";
 import { createForm, createIndustry, createModule, createRevision, deleteForm, deleteMedia, fetchActivity, fetchEntries, fetchForms, fetchIndustries, fetchInquiries, fetchMedia, fetchModules, fetchPages, fetchRevisions, fetchTemplates, fetchUsers, fetchWebsites, patchForm, patchIndustry, patchMedia, patchModule, patchPage, patchTemplate, patchWebsite } from "./api";
-import type { Activity, CmsState, Entry, FormDef, IndustryDef, Inquiry, MediaFile, ModuleDef, Page, PageRevision, Section, TemplateDef, Website } from "./types";
+import type { Activity, Theme, CmsState, Entry, FormDef, IndustryDef, Inquiry, MediaFile, ModuleDef, Page, PageRevision, Section, TemplateDef, Website } from "./types";
 
 export { buildDefaultPages, navFromPages, slugify } from "./factory";
 
@@ -119,13 +120,28 @@ export function persistWebsitePatch(siteId: string, patch: Partial<Website>, deb
     pendingWebsitePatches.set(siteId, { patch, timer });
     return;
   }
+  queueWebsitePatch(siteId,patch).catch(()=>{toast.error("Website changes were not saved");});
+}
+
+export async function writeWebsiteTheme(siteId:string,theme:Theme) {
+  if (demoMode) return;
+  const pending = pendingWebsitePatches.get(siteId);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingWebsitePatches.delete(siteId);
+  }
+  await queueWebsitePatch(siteId,{ ...pending?.patch, theme });
+}
+
+function queueWebsitePatch(siteId:string,patch:Partial<Website>){
   const previous=siteWrites.get(siteId) ?? Promise.resolve();
-  const next=previous.then(async()=>{
+  const next=previous.catch(()=>undefined).then(async()=>{
     if (!await patchWebsite(siteId,patch)) throw new Error("Missing confirmation");
     return undefined;
-  }).catch(()=>{toast.error("Website changes were not saved");});
+  });
   siteWrites.set(siteId,next);
   next.finally(()=>{if(siteWrites.get(siteId)===next) siteWrites.delete(siteId);}).catch(()=>undefined);
+  return next;
 }
 
 const pageWrites=new Map<string,Promise<Page|undefined>>();
@@ -253,7 +269,7 @@ export function changeTemplate(s: CmsState, siteId: string, templateId: string, 
   return {
     ...s,
     websites: s.websites.map((w) =>
-      w.id === siteId ? { ...w, templateId, theme: applyTheme ? { ...template.theme } : w.theme } : w,
+      w.id === siteId ? { ...w, templateId, theme: applyTheme ? themeWithLogo(template.theme, w.theme) : w.theme } : w,
     ),
   };
 }

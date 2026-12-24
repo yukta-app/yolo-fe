@@ -1,3 +1,4 @@
+import { themeWithLogo } from "@/lib/cms/branding";
 import { ScaledPreview } from "@/components/site/ScaledPreview";
 import { SiteRenderer } from "@/components/site/SiteRenderer";
 import { SEED } from "@/lib/cms/seed";
@@ -8,7 +9,7 @@ import { cn } from "@/lib/utils";
 export function siteInTemplate(state: CmsState, template: TemplateDef, base?: Website): Website | undefined {
   const site = base ?? state.websites.find((w) => w.id === template.demoSiteId) ?? SEED.websites.find((w) => w.id === template.demoSiteId) ?? state.websites[0];
   if (!site) return undefined;
-  return { ...site, templateId: template.id, theme: base && base.templateId === template.id ? base.theme : template.theme };
+  return { ...site, templateId: template.id, theme: base && base.templateId === template.id ? base.theme : themeWithLogo(template.theme, site.theme) };
 }
 
 /** Add local fixture content when the API database has no demo website records. */

@@ -1,0 +1,74 @@
+/* Apply only explicit adjustments. Inline styles from the page editor take precedence. */
+.site-root[data-scale~="heroSize"] main h1 {
+  font-size: clamp(
+    min(2.25rem, var(--theme-heroSize)),
+    calc(var(--theme-heroSize) * 0.32 + 4.5cqw),
+    var(--theme-heroSize)
+  );
+  overflow-wrap: anywhere;
+}
+@container (width >= 64rem) {
+  .site-root[data-scale~="heroSize"] main h1 {
+    font-size: var(--theme-heroSize);
+  }
+}
+.site-root[data-scale~="titleSize"] main h2 {
+  font-size: min(var(--theme-titleSize), calc(1.35rem + 4.5cqw));
+  overflow-wrap: anywhere;
+}
+.site-root[data-scale~="headingWeight"] main :is(h1, h2, h3) {
+  font-weight: var(--theme-headingWeight);
+}
+.site-root[data-scale~="tracking"] main :is(h1, h2, h3) {
+  letter-spacing: var(--theme-tracking);
+}
+.site-root[data-scale~="bodySize"]
+  main
+  :is(.site-body-copy, p:not(.uppercase, .boutique-kicker, .site-body-copy p)) {
+  font-size: var(--theme-bodySize);
+}
+.site-root[data-scale~="lineHeight"]
+  main
+  :is(.site-body-copy, p:not(.uppercase, .boutique-kicker, .site-body-copy p)) {
+  line-height: var(--theme-lineHeight);
+}
+.site-root[data-scale~="width"] .site-section-content {
+  max-width: var(--theme-width);
+}
+.site-root[data-scale~="inset"] .site-section-content {
+  padding-inline: var(--section-px, min(var(--theme-inset), 8cqw));
+}
+.site-root[data-scale~="vertical"]
+  main
+  section:not([data-section-type="banner"])
+  > .site-section-content {
+  padding-block: var(--section-py, var(--part-padding, min(var(--theme-vertical), 18cqw)));
+}
+.site-root[data-scale~="imageRadius"]
+  main
+  :is(
+    .site-section-content img,
+    .boutique-album button,
+    .boutique-hero:not(.overlay) .boutique-photo,
+    .site-photo-frame
+  ) {
+  border-radius: var(--theme-imageRadius);
+}
+.site-root[data-scale~="buttonRadius"] .site-action:not(.rounded-full) {
+  border-radius: var(--theme-buttonRadius);
+}
+.site-root[data-scale~="buttonSize"] .site-action {
+  font-size: var(--theme-buttonSize);
+}
+.site-root[data-scale~="buttonPadding"] .site-action {
+  padding-block: var(--theme-buttonPadding);
+}
+.site-root[data-scale~="buttonInset"] .site-action {
+  padding-inline: var(--theme-buttonInset);
+}
+.site-root[data-scale~="shade"] .overlay .boutique-photo img {
+  filter: brightness(calc(100% - var(--theme-shade)));
+}
+.site-root[data-scale~="shade"] .site-hero-shade {
+  background: rgb(0 0 0 / var(--theme-shade));
+}

@@ -1,3 +1,4 @@
+import { themeWithLogo } from "@/lib/cms/branding";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Eye, PenLine } from "lucide-react";
 import { toast } from "sonner";
@@ -113,7 +114,7 @@ function ManageWebsite() {
                       disabled={current}
                       onClick={() => {
                         mutate((st) => changeTemplate(st, site.id, t.id, true));
-                        persistWebsitePatch(site.id, { templateId: t.id, theme: t.theme });
+                        persistWebsitePatch(site.id, { templateId: t.id, theme: themeWithLogo(t.theme, site.theme) });
                         toast.success(`${site.name} now uses ${t.name}`, { description: "Pages and content were not changed." });
                       }}
                     >

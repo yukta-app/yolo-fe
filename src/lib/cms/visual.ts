@@ -11,7 +11,7 @@ export type SectionElement =
 
 export type VisualTarget =
   | { scope: "section"; id: string; element: SectionElement }
-  | { scope: "nav" | "entry" | "footer"; id: string; field?: string };
+  | { scope: "nav" | "entry" | "footer" | "header"; id: string; field?: string };
 
 export function editorId(target: VisualTarget) {
   const root = target.scope + "." + encodeURIComponent(target.id).replaceAll(".", "%2E");
@@ -37,7 +37,7 @@ export function parseEditorId(value: string | undefined): VisualTarget | null {
   if (!encodedId) return null;
   const id = decodeEditorPart(encodedId);
   if (!id) return null;
-  if (scope === "nav" || scope === "entry" || scope === "footer") {
+  if (scope === "header" || scope === "nav" || scope === "entry" || scope === "footer") {
     const decodedField = field && decodeEditorPart(field);
     return decodedField ? { scope, id, field: decodedField } : { scope, id };
   }

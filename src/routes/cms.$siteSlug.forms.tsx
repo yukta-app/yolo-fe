@@ -1,3 +1,4 @@
+import { contactForm } from "@/lib/cms/contact-form";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -40,6 +41,16 @@ function Forms() {
   if (!site) return null;
   const forms = state.forms.filter((f) => f.siteId === site.id);
   const selected = forms.find((f) => f.id === selectedId) ?? forms[0];
+  const addContact = () => {
+    const form = contactForm(site, newId());
+    if (forms.some(item => item.slug === form.slug)) {
+      form.slug = "contact-" + form.id;
+      form.name = "Contact form with phone";
+    }
+    save(form);
+    setSelectedId(form.id);
+    toast.success("Contact form created", { description: "Select it in the Contact Form section under Pages." });
+  };
   const add = () => {
     const form: FormDef = {
       id: newId(),
@@ -84,7 +95,7 @@ function Forms() {
       <PageHeader
         title="Forms"
         description="Build forms, then select one from a Contact Form section in the page builder."
-        actions={<Button onClick={add}><Plus />New form</Button>}
+        actions={<><Button variant="outline" onClick={add}><Plus />New form</Button><Button onClick={addContact}><Plus />Contact form</Button></>}
       />
       <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Panel title="Website forms">

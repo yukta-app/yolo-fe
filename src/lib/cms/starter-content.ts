@@ -1,5 +1,5 @@
 import { makeSection } from "./sections";
-import { STARTER_TEMPLATES, type StarterTemplateId } from "./starter-templates";
+import { isBoutique, STARTER_TEMPLATES, type StarterTemplateId } from "./starter-templates";
 import type { Entry, ModuleDef, Section, SectionItem, Website } from "./types";
 
 interface Photo {
@@ -57,7 +57,44 @@ function gallery(...photos: Photo[]): StarterContent["entries"] {
   return photos.map(image => ({ moduleId: "photo-gallery", data: { title: image.alt, image: image.url } }));
 }
 
+function boutique(linen: boolean): StarterContent {
+  const hours = linen ? "Daily, 7 am–6 pm" : "Daily, 8 am–10 pm";
+  const hero = linen ? sunday.counter : nightjar.room;
+  const detail = linen ? sunday.pastry : nightjar.espresso;
+  const dishes = [
+    menuItem("Flat White", "Coffee", 280, "A double shot with a thin layer of silky steamed milk.", sunday.pastry),
+    menuItem("Orange Espresso Tonic", "Signature Specials", 420, "Fresh orange peel, chilled tonic and espresso over ice.", nightjar.espresso),
+    menuItem("Butter Croissant", "Breakfast", 240, "Hand-folded pastry, baked in small batches each morning.", sunday.pastry),
+    menuItem("Hibiscus Cooler", "Cold Beverages", 320, "Cold-steeped flowers, fresh lime and mint."),
+    menuItem("Rosemary Potatoes", "Snacks", 350, "Crisp potato wedges with roasted garlic dip."),
+    menuItem("Wild Mushroom Toast", "Main Course", 540, "Pan-seared mushrooms, thyme and whipped ricotta on sourdough."),
+    menuItem("Lemon Posset", "Desserts", 380, "Set lemon cream with a shortbread crumble."),
+  ];
+  if (!linen) {
+    const tonic = dishes.splice(1, 1);
+    dishes.unshift(...tonic);
+  }
+  const photos = linen ? [hero,detail,nightjar.espresso,nightjar.room] : [hero,detail,sunday.counter,sunday.pastry];
+  return {
+    hero,detail,hours,
+    eyebrow: linen ? "Coffee & artisan bakery" : "Specialty coffee · All-day kitchen",
+    headline: linen ? "Slow mornings. Fresh beginnings." : "Good Coffee. Beautiful Moments.",
+    introduction: linen ? "Warm bread, a window seat and time for one more cup." : "A little escape from the everyday.",
+    storyTitle: linen ? "From the oven to your table." : "More Than Just a Cup of Coffee.",
+    story: linen ? "Before the first cup is poured, we fold butter into dough and fill the room with the smell of baking. Take a seat by the window while the next tray turns golden." : "A place to slow down, reconnect, and enjoy the little things. From thoughtfully crafted coffee to comforting food, every detail is designed to make you feel at home.",
+    variant: linen ? "split" : "overlay", orientation: linen ? "image-left" : "image-right",
+    featured: linen ? "From our bakery & bar" : "Signature Favorites",
+    entries: [
+      ...dishes.map((dish,index)=>({...dish,data:{...dish.data,vegetarian:true,bestseller:index===0,unavailable:index===6}})),
+      ...photos.map(image=>({moduleId:"photo-gallery",data:{title:image.alt,image:image.url,category:image===nightjar.room?"Ambience":image===sunday.counter?"Interior":"Food & Drinks"}})),
+      {moduleId:"opening-hours",data:{title:"Opening hours",hours,body:hours}},
+    ],
+  };
+}
+
 const content: Record<StarterTemplateId, StarterContent> = {
+  "golden-hour": boutique(false),
+  "linen-house": boutique(true),
   "laurel-college": {
     eyebrow: "Undergraduate education",
     headline: "Curiosity belongs here.",
@@ -167,8 +204,8 @@ export function starterPageContent(site: Website, modules: ModuleDef[]): Starter
   if (!starter) return undefined;
   const college = site.industryId === "college";
   const laurel = site.templateId === "laurel-college";
-  const sunday = site.templateId === "sunday-coffee";
-  const nightjar = site.templateId === "nightjar-cafe";
+  const isSunday = site.templateId === "sunday-coffee";
+  const isNightjar = site.templateId === "nightjar-cafe";
   const primaryPage = college ? "programs" : "menu";
   const primaryAction = college ? "Explore programs" : "View the menu";
   const makePage = (title: string, slug: string, build: (section: (
@@ -181,12 +218,12 @@ export function starterPageContent(site: Website, modules: ModuleDef[]): Starter
     title: starter.featured,
     subtitle: college ? "Explore different areas of study and find a direction that fits." : "Discover a house favorite or start with a classic.",
     ...(full ? {} : { limit: "3", buttonLabel: primaryAction, buttonHref: primaryPage }),
-    tone: nightjar ? "dark" : "muted",
+    tone: isNightjar ? "dark" : "muted",
     ...(college ? {} : { variant: "menu" }),
   });
   const fallbackFeatureProps = (full: boolean) => ({
     title: starter.featured,
-    tone: nightjar ? "dark" : "muted",
+    tone: isNightjar ? "dark" : "muted",
     ...(full ? {} : { subtitle: college ? "Explore our areas of study." : "Find your new favorite." }),
   });
   const moduleId = college ? "courses" : "menu";
@@ -197,13 +234,56 @@ export function starterPageContent(site: Website, modules: ModuleDef[]): Starter
   const storyProps = {
     title: starter.storyTitle, body: site.description || starter.story, variant: starter.orientation, ...photoProps(starter.detail),
   };
+  if (isBoutique(site.templateId)) {
+    const linen = site.templateId === "linen-house";
+    const photos = enabled(site, modules, "photo-gallery");
+    const kitchen = linen ? nightjar.espresso : sunday.pastry;
+    const room = linen ? nightjar.room : sunday.counter;
+    const highlights = [
+      {title:"Handcrafted Coffee",text:"We weigh, grind and taste each new roast before the morning rush."},
+      {title:"Thoughtfully Prepared Food",text:"Seasonal produce, fresh bread and a few recipes passed down through the family."},
+      {title:"A Space to Unwind",text:"Settle into the quiet corner with a book or bring friends to the long table."},
+    ];
+    return [
+      makePage("Home","home",s=>{
+        const welcome=s("image-text",{...storyProps,eyebrow:"Welcome", buttonLabel:"Our Story",buttonHref:"about"});
+        const favorites=hasFeatured?s("featured-menu",{...featureProps(false),featuredOnly:"yes",buttonLabel:"View Full Menu"}):s("features-grid",fallbackFeatureProps(false),defaultItems.slice(0,3));
+        return [
+          s("hero-banner",{...photoProps(starter.hero),variant:starter.variant,title:starter.headline,eyebrow:starter.eyebrow,subtitle:site.tagline||starter.introduction,buttonLabel:"Explore Our Menu",buttonHref:"menu"}),
+          ...(linen?[favorites,welcome]:[welcome,favorites]),
+          s("features-grid",{eyebrow:"At our tables",title:"The Experience"},highlights),
+          ...(photos?[s("cafe-ambience",{title:"Discover Our Space",limit:"4",buttonLabel:"View Gallery",buttonHref:"gallery",tone:"muted"})]:[]),
+          s("image-text",{...photoProps(room),title:"Your Favorite Corner Awaits.",body:[site.address,site.hours||starter.hours].filter(Boolean).join("\n"),buttonLabel:"Visit Us",buttonHref:"contact",tone:"dark"}),
+        ];
+      }),
+      makePage("Menu","menu",s=>[
+        s("image-text",{...photoProps(kitchen),eyebrow:"Our menu",title:"From the kitchen & bar",body:"Start with a house favorite, or build a long lunch around a few plates to share."}),
+        hasFeatured?s("featured-menu",{title:"The Menu",variant:"menu",tone:"muted"}):s("features-grid",fallbackFeatureProps(true),defaultItems),
+      ]),
+      makePage("Photo Gallery","gallery",s=>[
+        photos?s("photo-gallery",{title:"A Day at the Café",eyebrow:"Photo gallery"}):s("image-text",{...storyProps}),
+        s("image-text",{...photoProps(room),title:"Stay a little longer",body:"Follow the changing light from our first coffee to the last table of the evening.",buttonLabel:"Plan a Visit",buttonHref:"contact",variant:"image-right",tone:"muted"}),
+      ]),
+      makePage("About","about",s=>[
+        s("image-text",{...storyProps,eyebrow:"Our Story"}),
+        s("rich-text",{title:"“Life happens over coffee.”",body:"Our philosophy is simple. Remember the regulars, welcome the newcomers and give everyone time to linger.",tone:"dark"}),
+        s("image-text",{...photoProps(kitchen),eyebrow:"Our Coffee & Food",title:"A daily ritual",body:"Our baristas adjust the grind each morning while the kitchen shapes the day’s pastries. Our favorite part is tasting the two together.",variant:"image-right"}),
+        s("image-text",{...photoProps(room),eyebrow:"Our Space",title:"Meet Our Team",body:"From the baker at the first oven to the barista closing the room, we share the same table for family meals. Ask us what we’re brewing today.",tone:"muted"}),
+      ]),
+      makePage("Contact","contact",s=>[
+        s("image-text",{...photoProps(starter.hero),title:"Come by for coffee",eyebrow:"Visit us",body:site.address||"Walk in for a cup or get in touch to arrange a gathering."}),
+        ...(enabled(site,modules,"opening-hours")?[s("opening-hours",{title:"Plan your visit",tone:"muted"})]:[]),
+        s("contact-form",{title:"Get in touch",subtitle:"Tell us about your visit or ask about a group booking."}),
+      ]),
+    ];
+  }
   const home = makePage("Home", "home", section => {
     const hero = section("hero-banner", {
       title: starter.headline, eyebrow: starter.eyebrow, subtitle: site.tagline || starter.introduction,
       buttonLabel: primaryAction, buttonHref: primaryPage, variant: starter.variant, tone: "default",
       ...photoProps(starter.hero),
     });
-    const story = section("image-text", { ...storyProps, buttonLabel: college ? "Get to know us" : "Visit the café", buttonHref: college ? "about" : "visit" });
+    const story = section("image-text", { ...storyProps, buttonLabel: college ? "Get to know us" : "Visit the café", buttonHref: college ? "about" : "contact" });
     const featured = hasFeatured
       ? section(college ? "academic-programs" : "featured-menu", featureProps(false))
       : section("features-grid", fallbackFeatureProps(false), defaultItems.slice(0, 3));
@@ -211,9 +291,9 @@ export function starterPageContent(site: Website, modules: ModuleDef[]): Starter
       title: college ? "Plan a campus visit" : "Come by for a coffee",
       subtitle: college ? "Meet the people, see the spaces and ask about your next step." : "Find our opening hours and get in touch before you visit.",
       buttonLabel: college ? "Admissions information" : "Plan your visit",
-      buttonHref: college ? "admissions" : "visit", tone: nightjar ? "dark" : "primary", variant: laurel || sunday ? "boxed" : "banner",
+      buttonHref: college ? "admissions" : "contact", tone: isNightjar ? "dark" : "primary", variant: laurel || isSunday ? "boxed" : "banner",
     });
-    return [hero, ...(laurel || nightjar ? [featured, story] : [story, featured]), cta];
+    return [hero, ...(laurel || isNightjar ? [featured, story] : [story, featured]), cta];
   });
   const browse = makePage(college ? "Programs" : "Menu", primaryPage, section => [
     hasFeatured
@@ -248,8 +328,12 @@ export function starterPageContent(site: Website, modules: ModuleDef[]): Starter
         ? [section("photo-gallery", { title: "Around the café", tone: "muted" })]
         : [section("image-text", { ...photoProps(starter.hero), title: "Around the café", body: starter.introduction })]),
     ]),
-    makePage("Visit", "visit", section => [
-      section("image-text", { ...photoProps(nightjar ? starter.hero : starter.detail), title: "See you soon", body: "Drop in for coffee or get in touch about a visit.", buttonLabel: "See the menu", buttonHref: "menu", variant: "image-right" }),
+    makePage("About", "about", section => [
+      section("image-text", { ...storyProps, eyebrow: "Our story" }),
+      section("image-text", { ...photoProps(starter.hero), title: "At our tables", body: starter.introduction, variant: "image-right", tone: "muted", buttonLabel: "See the menu", buttonHref: "menu" }),
+    ]),
+    makePage("Contact", "contact", section => [
+      section("image-text", { ...photoProps(isNightjar ? starter.hero : starter.detail), title: "See you soon", body: "Drop in for coffee or get in touch about a visit.", buttonLabel: "See the menu", buttonHref: "menu", variant: "image-right" }),
       ...(enabled(site, modules, "opening-hours") ? [section("opening-hours", { title: "Opening hours", tone: "muted" })] : []),
       section("contact-form", { title: "Get in touch", subtitle: "Send us a message about your visit or a group booking." }),
     ]),

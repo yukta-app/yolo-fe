@@ -1,3 +1,5 @@
+import {isBoutique} from "@/lib/cms/starter-templates";
+import { HeaderFields } from "@/components/dash/HeaderFields";
 import { VersionHistory } from "@/components/dash/VersionHistory";
 import { EntryForm } from "@/components/dash/EntryForm";
 import { useRole } from "@/components/dash/SessionGate";
@@ -9,7 +11,8 @@ import { patchEntry } from "@/lib/cms/api";
 import { demoMode } from "@/lib/auth";
 import { editorId, type VisualTarget } from "@/lib/cms/visual";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Copy, GripVertical, ArrowDown, ArrowUp, Eye, Plus, Trash2 } from "lucide-react";
+import { PanelTop, Copy, ArrowDown, ArrowUp, Eye, Trash2, Undo2, Redo2, FileText, History } from "lucide-react";
+import { SectionOutline } from "@/components/dash/SectionOutline";
 import { BuilderCanvas } from "@/components/dash/BuilderCanvas";
 import { placeSection } from "@/lib/cms/builder";
 import { type DragEvent, useCallback, useRef, useState } from "react";
@@ -38,24 +41,34 @@ function Pages() {
   const role = useRole();
   const [pageId, setPageId] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  const [panel, setPanel] = useState("Sections");
   const [visual, setVisual] = useState(false);
   const [selection, setSelection] = useState<{ target: VisualTarget | null; parentId: string | undefined }>({ target: null, parentId: undefined });
   const [entryEdit, setEntryEdit] = useState<{ entry: Entry; field?: string } | null>(null);
   const [entryDraft, setEntryDraft] = useState<Entry | null>(null);
   const [savingPage, setSavingPage] = useState(false);
   const [revisionNote, setRevisionNote] = useState("");
+  const panels = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLHeadingElement>(null);
   const page = pages.find(p => p.id === pageId) ?? pages.find(item => item.slug === "home") ?? pages[0];
   const history = useSectionHistory(page);
+  const switchPanel = useCallback((name: string) => {
+    setPanel(name);
+    const tabs = panels.current;
+    if (tabs?.firstElementChild?.getClientRects().length) requestAnimationFrame(() => panels.current?.scrollIntoView({ block: "start" }));
+  }, []);
   const selectTarget = useCallback((next: VisualTarget | null, parentId?: string) => {
     setSelection({ target: next, parentId });
     if (next?.scope === "section") setSelectedId(next.id);
-  }, []);
+    if (next?.scope === "header") switchPanel("Settings");
+  }, [switchPanel]);
   if (!site || !page) return null;
   const editing = visual && role !== "Viewer";
-  const activeTarget = editing ? selection.target : null;
+  const headerSelected = selection.target?.scope === "header";
+  const canManage = role === "Super Admin" || role === "Website Owner";
+  const activeTarget = editing || headerSelected ? selection.target : null;
   const sectionId = activeTarget?.scope === "section" ? activeTarget.id : selectedId;
-  const selected = editing
+  const selected = headerSelected ? undefined : editing
     ? activeTarget?.scope === "section" ? page.sections.find(section => section.id === sectionId) : undefined
     : page.sections.find(section => section.id === sectionId) ?? page.sections[0];
   const pageIdValue = page.id;
@@ -63,8 +76,19 @@ function Pages() {
   const selectSection = (id: string) => {
     selectTarget({ scope: "section", id, element: { kind: "section" } });
   };
+  const editHeader = () => {
+    selectTarget({ scope: "header", id: site.id });
+  };
+  const editSection = (id: string) => {
+    selectSection(id);
+    switchPanel("Settings");
+  };
+  const toggleVisibility = (id: string) => {
+    setSections(rows => rows.map(row => row.id === id ? { ...row, hidden: !row.hidden } : row));
+  };
   const selectPage = (id: string) => {
     setPageId(id);
+    setPanel("Sections");
     setSelectedId("");
     selectTarget(null);
   };
@@ -82,7 +106,7 @@ function Pages() {
   ];
   const insert = (section: Section, before?: string) => {
     setSections(arr => placeSection(arr, section, before));
-    selectSection(section.id);
+    editSection(section.id);
   };
   const drop = (event: DragEvent, before?: string) => {
     event.preventDefault();
@@ -102,6 +126,8 @@ function Pages() {
   });
   const fields: SectionFieldsProps | undefined = selected ? {
     section: selected,
+    boutique:isBoutique(site.templateId),
+    submitDesign:site.theme.design?.contact,
     pages,
     media,
     forms: s.forms.filter(form => form.siteId === site.id),
@@ -116,7 +142,7 @@ function Pages() {
   const elementFields = element && element.kind !== "section" ? element : undefined;
   const parentId = elementFields ? selected?.id : activeTarget?.scope === "entry" ? selection.parentId : undefined;
   const inlineField = elementFields && fields ? textBinding(fields, elementFields) : undefined;
-  const label = activeTarget?.scope === "entry" ? "Content"
+  const label = headerSelected ? "Header" : activeTarget?.scope === "entry" ? "Content"
     : activeTarget?.scope === "nav" ? "Navigation"
     : activeTarget?.scope === "footer" ? "Footer"
     : elementFields?.kind === "image" ? "Image"
@@ -142,7 +168,10 @@ function Pages() {
       setSavingPage(false);
     }
   };
-  const focusProperties = () => inspector.current?.focus();
+  const focusProperties = () => {
+    switchPanel("Settings");
+    requestAnimationFrame(() => inspector.current?.focus());
+  };
   const openEntry = () => {
     if (activeTarget?.scope !== "entry") return;
     const entry = s.entries.find(row => row.id === activeTarget.id && row.siteId === site.id);
@@ -167,42 +196,44 @@ function Pages() {
   };
   return (
     <>
-      <PageHeader title="Pages" description="Visual page builder: add sections, edit content, reorder, and publish." actions={<Button asChild variant="outline"><Link to="/preview/$siteSlug" params={{ siteSlug }}><Eye />Preview</Link></Button>} />
-      <div className="grid gap-4 xl:grid-cols-[220px_minmax(0,1fr)_300px]">
-        <div className="space-y-4">
-          <div className="rounded-xl border bg-card p-3 shadow-soft">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pages</p>
-            <div className="space-y-1">
-              {pages.map((p) => (
-                <button key={p.id} type="button" onClick={() => selectPage(p.id)} className={cn("flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-sm hover:bg-accent", p.id === page.id && "bg-accent font-medium")}>
-                  <span className="truncate">{p.title}</span><StatusBadge status={p.status} />
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {page.status === "draft" && <Button size="sm" disabled={savingPage} onClick={() => save("publish")}>Publish</Button>}
-              {(page.live || page.status === "published") && <Button size="sm" variant="outline" disabled={savingPage} onClick={() => save("unpublish")}>Unpublish</Button>}
-              <Button size="sm" variant="outline" disabled={savingPage} onClick={() => save("draft")}>Save draft</Button>
-            </div>
-          </div>
-          <div className="rounded-xl border bg-card p-3 shadow-soft">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Add section</p>
-            <div className="max-h-[45vh] space-y-1 overflow-y-auto">
-              {library.map((def) => (
-                <button key={def.key} draggable onDragStart={e => e.dataTransfer.setData("application/x-yolo-block", def.key)} type="button" onClick={() => insert(def.build())} className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent">
-                  <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground"/><span className="mx-1 flex-1 truncate">{def.name}</span><Plus className="size-3.5 text-muted-foreground" />
-                </button>
-              ))}
-            </div>
+      <PageHeader title="Pages" description="Edit your draft here. Publish when you’re ready to share it." actions={<Button asChild variant="outline"><Link to="/preview/$siteSlug" params={{ siteSlug }}><Eye />Preview site</Link></Button>} />
+      <div data-visual-controls className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 shadow-soft">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+          <FileText className="ml-1 size-5 shrink-0 text-muted-foreground" />
+          <select aria-label="Current page" className="h-10 min-w-0 flex-1 cursor-pointer rounded-md border bg-background px-3 text-sm font-medium sm:max-w-64" value={page.id} onChange={event => selectPage(event.target.value)}>
+            {pages.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+          <StatusBadge status={page.status} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(page.live || page.status === "published") && <Button variant="ghost" disabled={savingPage} onClick={() => save("unpublish")}>Unpublish</Button>}
+          <Button variant="outline" disabled={savingPage} onClick={() => save("draft")}>Save draft</Button>
+          {page.status === "draft" && <Button disabled={savingPage} onClick={() => save("publish")}>Publish</Button>}
+        </div>
+      </div>
+      <div ref={panels} className="scroll-mt-16">
+      <div data-visual-controls role="group" aria-label="Editor panels" className="sticky top-14 z-10 mb-3 grid grid-cols-3 rounded-lg border bg-muted p-1 xl:hidden">
+        {["Sections", "Canvas", "Settings"].map(name => <Button key={name} variant={panel === name ? "outline" : "ghost"} aria-pressed={panel === name} onClick={() => switchPanel(name)}>{name}</Button>)}
+      </div>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(210px,1fr)_minmax(0,2.3fr)_minmax(280px,1.3fr)]">
+        <div className={cn("xl:contents", panel !== "Sections" && "hidden")}>
+          <div className="min-w-0 space-y-3 self-start xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto" data-visual-controls>
+          <button type="button" onClick={editHeader} aria-pressed={headerSelected}
+            className="flex w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-soft hover:bg-accent aria-pressed:border-brand aria-pressed:bg-brand-soft">
+            <PanelTop className="size-5 shrink-0 text-brand"/>
+            <span className="min-w-0"><span className="block text-sm font-semibold">Header</span><span className="block text-xs text-muted-foreground">Logo &amp; site name</span></span>
+          </button>
+          <SectionOutline key={page.id} sections={page.sections} selectedId={selected?.id} library={library}
+            onSelect={editSection} onInsert={insert} onDrop={drop} onToggle={toggleVisibility}/>
           </div>
         </div>
-
+        <div className={cn("min-w-0 xl:contents", panel !== "Canvas" && "hidden")}>
         <BuilderCanvas drop={drop} controls={
           <div data-visual-controls role="group" aria-label="Editing mode" className="flex flex-wrap gap-1">
-            <Button size="sm" variant={visual ? "ghost" : "secondary"} aria-pressed={!visual} onClick={() => setVisual(false)}>Form Editor</Button>
-            <Button size="sm" variant={visual ? "secondary" : "ghost"} aria-pressed={visual} onClick={() => setVisual(true)}>Visual Editor</Button>
-            <Button size="sm" variant="ghost" onClick={history.undo} disabled={!history.canUndo}>Undo</Button>
-            <Button size="sm" variant="ghost" onClick={history.redo} disabled={!history.canRedo}>Redo</Button>
+            <Button size="sm" variant={visual ? "ghost" : "secondary"} aria-pressed={!visual} onClick={() => setVisual(false)}>Form</Button>
+            <Button size="sm" variant={visual ? "secondary" : "ghost"} aria-pressed={visual} onClick={() => { if (selected) selectSection(selected.id); setVisual(true); }}>Visual</Button>
+            <Button variant="ghost" size="icon-sm" title="Undo" aria-label="Undo" onClick={history.undo} disabled={!history.canUndo}><Undo2 /></Button>
+            <Button variant="ghost" size="icon-sm" title="Redo" aria-label="Redo" onClick={history.redo} disabled={!history.canRedo}><Redo2 /></Button>
           </div>
         }>
           <VisualCanvas
@@ -215,8 +246,8 @@ function Pages() {
             focusProperties={focusProperties}
             parent={parentId ? () => selectSection(parentId) : undefined}
           >
-            <SiteRenderer state={previewState} site={site} page={page} mode="preview" editing={editing}
-              {...(!editing ? { selectedSectionId: selected?.id, onSelectSection: selectSection } : {})}
+            <SiteRenderer onEditHeader={editHeader} state={previewState} site={site} page={page} mode="preview" editing={editing}
+              {...(!editing ? { selectedSectionId: selected?.id, onSelectSection: editSection } : {})}
               onNavigate={slug => {
                 const targetPage = pages.find(item => item.slug === slug);
                 if (targetPage) selectPage(targetPage.id);
@@ -224,21 +255,22 @@ function Pages() {
             />
           </VisualCanvas>
         </BuilderCanvas>
-
-        <div className="space-y-4" data-visual-controls>
+        </div>
+        <div className={cn("min-w-0 space-y-4 xl:block",panel !== "Settings" && "hidden")} data-visual-controls>
           <div className="rounded-xl border bg-card p-4 shadow-soft">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 ref={inspector} tabIndex={-1} className="text-sm font-semibold">{editing ? (activeTarget ? label : "Visual editor") : "Section inspector"}</h2>
+              <h2 ref={inspector} tabIndex={-1} className="text-sm font-semibold">{headerSelected ? "Header" : editing ? (activeTarget ? label : "Visual editor") : "Section settings"}</h2>
               {parentId ? <Button size="sm" variant="ghost" onClick={() => selectSection(parentId)}>Select section</Button> : null}
             </div>
-            {fields && selected ? (
-              <div className="space-y-3">
+            {headerSelected ? <HeaderFields key={site.id} site={site} media={media} canManage={canManage}/> : fields && selected ? (
+              <div className="space-y-4">
+                <p className="truncate border-b pb-3 text-sm text-muted-foreground">{selected.props["title"] || selected.defId}</p>
                 {elementFields ? <SectionElementFields key={activeTarget ? editorId(activeTarget) : selected.id} {...fields} element={elementFields} />
                   : <>
                     <SectionFields key={selected.id} {...fields} />
                     <div className="flex flex-wrap gap-2 pt-2">
-                      <Button size="sm" variant="outline" onClick={() => move(selected.id, -1)}><ArrowUp className="size-3.5" />Up</Button>
-                      <Button size="sm" variant="outline" onClick={() => move(selected.id, 1)}><ArrowDown className="size-3.5" />Down</Button>
+                      <Button size="sm" variant="outline" disabled={selected === page.sections[0]} onClick={() => move(selected.id, -1)}><ArrowUp className="size-3.5" />Up</Button>
+                      <Button size="sm" variant="outline" disabled={selected === page.sections.at(-1)} onClick={() => move(selected.id, 1)}><ArrowDown className="size-3.5" />Down</Button>
                       <Button size="sm" variant="outline" onClick={() => duplicate(selected)}><Copy />Duplicate</Button>
                       <Button size="sm" variant="destructive" onClick={() => {
                         setSections(arr => arr.filter(section => section.id !== selected.id));
@@ -249,20 +281,11 @@ function Pages() {
                   </>}
               </div>
             ) : activeTarget && activeTarget.scope !== "section" ? <VisualRecordFields target={activeTarget} site={site} pages={pages}
-              canManage={role === "Super Admin" || role === "Website Owner"} openEntry={openEntry} />
-              : <p className="text-sm text-muted-foreground">{editing ? "Select an element in the preview or choose a section below." : "Select a section."}</p>}
+              canManage={canManage} openEntry={openEntry} />
+              : <p className="text-sm text-muted-foreground">{editing ? "Select an element in the preview or choose a section from the list." : "Select a section."}</p>}
           </div>
-          <div className="rounded-xl border bg-card p-4 shadow-soft">
-            <p className="mb-2 text-sm font-semibold">Sections</p>
-            <div className="space-y-1">
-              {page.sections.map((sec, i) => (
-                <button key={sec.id} draggable onDragStart={e => e.dataTransfer.setData("application/x-yolo-section", sec.id)} onDragOver={e => e.preventDefault()} onDrop={e => drop(e,sec.id)} type="button" onClick={() => selectSection(sec.id)} className={cn("flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent", sec.id === selected?.id && "bg-accent")}>
-                  <GripVertical className="size-4 shrink-0 cursor-grab"/><span className="flex-1 truncate">{i + 1}. {sec.props["title"] || sec.defId}</span>
-                  {sec.hidden ? <span className="text-xs text-muted-foreground">hidden</span> : null}
-                </button>
-              ))}
-            </div>
-          </div>
+          <details className="space-y-3 rounded-xl border bg-card p-4 shadow-soft">
+            <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium"><History className="size-4"/>History & snapshots</summary>
           <VersionHistory key={page.id} kind="pages" siteId={site.id} id={page.id}/>
           <Panel title="Named snapshots" description="Save a named snapshot, then restore it in one click.">
             <div className="space-y-3 p-4">
@@ -289,7 +312,9 @@ function Pages() {
               </div>
             </div>
           </Panel>
+          </details>
         </div>
+      </div>
       </div>
       {entryEdit && entryModule ? <EntryForm key={entryEdit.entry.id} entry={entryEdit.entry} media={media} module={entryModule}
         initialField={entryEdit.field} onPreview={data => setEntryDraft({ ...entryEdit.entry, data })} onClose={closeEntry}

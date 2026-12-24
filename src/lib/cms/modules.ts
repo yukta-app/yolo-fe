@@ -48,7 +48,7 @@ export const MODULES: ModuleDef[] = [
   mod("Education", "facilities", "Facilities", "Facility", "School", "cards", "Labs, library, sports and more.", ["title:Name:text*", "image:Image:image", "body:Description:longtext"]),
   mod("Education", "student-life", "Student Life", "Story", "Sparkles", "cards", "Clubs, activities and stories.", post),
 
-  mod("Cafe & Restaurant", "menu", "Digital Menu", "Menu item", "UtensilsCrossed", "menu", "Dishes and drinks with prices.", ["title:Item name:text*", "category:Category:select=Coffee|Tea|Bakery|Brunch|Mains|Desserts*", "price:Price:currency*", "image:Photo:image", "body:Description:longtext", "vegetarian:Vegetarian:boolean"]),
+  mod("Cafe & Restaurant", "menu", "Digital Menu", "Menu item", "UtensilsCrossed", "menu", "Dishes and drinks with prices.", ["title:Item name:text*", "category:Category:select=Coffee|Tea|Bakery|Brunch|Mains|Desserts|Cold Beverages|Breakfast|Snacks|Main Course|Signature Specials*", "price:Price:currency*", "image:Photo:image", "body:Description:longtext", "vegetarian:Vegetarian:boolean", "unavailable:Unavailable:boolean", "bestseller:Bestseller:boolean"]),
   mod("Cafe & Restaurant", "menu-categories", "Menu Categories", "Category", "LayoutList", "list", "Groups shown on the menu.", ["title:Name:text*", "body:Description:longtext"]),
   mod("Cafe & Restaurant", "offers", "Offers", "Offer", "BadgePercent", "cards", "Promotions and happy hours.", ["title:Title:text*", "date:Valid until:date", "image:Image:image", "body:Details:longtext"]),
   mod("Cafe & Restaurant", "combos", "Combo Offers", "Combo", "Package", "cards", "Bundled items at a set price.", ["title:Combo name:text*", "price:Price:currency*", "image:Image:image", "body:What's included:longtext"]),

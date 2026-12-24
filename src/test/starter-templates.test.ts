@@ -21,7 +21,7 @@ describe("college and café starters", () => {
     const slugs = new Set(navFromPages(pages).map(item => item.pageSlug));
     expect(slugs).toEqual(new Set(demo.industryId === "college"
       ? ["home", "programs", "admissions", "about", "contact"]
-      : ["home", "menu", "gallery", "visit"]));
+      : ["home", "menu", "gallery", "about", "contact"]));
     expect(entries.length).toBeGreaterThan(2);
     const photos = new Set<string>();
     for (const page of pages) {

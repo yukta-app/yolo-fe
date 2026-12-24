@@ -1,10 +1,14 @@
-import { ArrowRight, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { ButtonContent, SectionButtonContent } from "./ButtonContent";
+import { contactFields } from "@/lib/cms/contact-form";
+import { isBoutique } from "@/lib/cms/starter-templates";
+import { BoutiqueHero, BoutiqueCollection } from "./Boutique";
+import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { entriesForSection } from "@/lib/cms/public";
 import { createInquiry } from "@/lib/cms/api";
-import type { Entry, FormFieldDef, ModuleDef, Section } from "@/lib/cms/types";
+import type { Entry, ModuleDef, Section } from "@/lib/cms/types";
 import { cn } from "@/lib/utils";
 
 import { CARD_CLASS, HEADING_CLASS, SPACING_CLASS, SiteLink, buttonClass, formatDate, money, useSite } from "./context";
@@ -12,12 +16,6 @@ import { CARD_CLASS, HEADING_CLASS, SPACING_CLASS, SiteLink, buttonClass, format
 import { editorAttributes, useSectionElements } from "./visual";
 
 const CONTAINER = "site-section-content mx-auto w-full max-w-6xl px-5 @3xl:px-8";
-
-const DEFAULT_FORM_FIELDS: FormFieldDef[] = [
-  { id: "name", label: "Name", type: "text", required: true, options: [] },
-  { id: "email", label: "Email", type: "email", required: true, options: [] },
-  { id: "message", label: "Message", type: "longtext", required: true, options: [] },
-];
 
 function Heading({ section, className }: { section: Section; className?: string }) {
   const { template } = useSite();
@@ -41,8 +39,7 @@ function SectionButton({ section, className }: { section: Section; className?: s
   if (!label) return null;
   return (
     <SiteLink {...elements.button} slug={section.props["buttonHref"] ?? "contact"} className={cn(buttonClass(site.theme), className)}>
-      {label}
-      <ArrowRight className="size-4" />
+      <SectionButtonContent section={section} slot="primary">{label}</SectionButtonContent>
     </SiteLink>
   );
 }
@@ -51,7 +48,7 @@ function Paragraphs({ section, className }: { section: Section; className?: stri
   const elements = useSectionElements(section);
   const text = section.props["body"] ?? "";
   return (
-    <div {...elements.text("body")} className={cn("space-y-4 whitespace-pre-line leading-relaxed text-site-soft", className)}>
+    <div {...elements.text("body")} className={cn("site-body-copy space-y-4 whitespace-pre-line leading-relaxed text-site-soft", className)}>
       {text.split("\n\n").map((p, index) => (
         <p key={index}>{p}</p>
       ))}
@@ -63,6 +60,7 @@ function Hero({ section, first }: { section: Section; first: boolean }) {
   const { template, site, editing } = useSite();
   const elements = useSectionElements(section);
   const { eyebrow, title, subtitle, image } = section.props;
+  if (isBoutique(template.id)) return <BoutiqueHero section={section} first={first}><SectionButton section={section}/></BoutiqueHero>;
   const h = HEADING_CLASS[template.kit.heading];
   const big = template.kit.heading === "display" || template.kit.heading === "uppercase";
   const titleSize = big ? "text-5xl @3xl:text-7xl leading-[0.98]" : "text-4xl @3xl:text-6xl leading-[1.05]";
@@ -84,7 +82,7 @@ function Hero({ section, first }: { section: Section; first: boolean }) {
     return (
       <div className="site-tone site-tone-image relative flex min-h-[520px] items-end overflow-hidden bg-site-bg text-site-fg @3xl:min-h-[640px] @3xl:items-center">
         <div className="absolute inset-0">{img}</div>
-        <div className={cn("pointer-events-none absolute inset-0", center ? "bg-site-bg/55" : "bg-linear-to-r from-site-bg/85 via-site-bg/55 to-site-bg/10")} />
+        <div className={cn("site-hero-shade pointer-events-none absolute inset-0", center ? "bg-site-bg/55" : "bg-linear-to-r from-site-bg/85 via-site-bg/55 to-site-bg/10")} />
         <div className={cn(CONTAINER, "relative py-16", editing && "pointer-events-none [&_[data-editor-id]]:pointer-events-auto")}>
           <div className={cn("site-section-copy max-w-2xl", center && "mx-auto flex flex-col items-center text-center")}>{copy}</div>
         </div>
@@ -95,14 +93,14 @@ function Hero({ section, first }: { section: Section; first: boolean }) {
     return (
       <div className={cn(CONTAINER, "grid items-center gap-10 py-14 @3xl:grid-cols-2 @3xl:py-24")}>
         <div>{copy}</div>
-        <div style={elements.imageFrame} className="aspect-[4/3] overflow-hidden rounded-(--site-radius) shadow-site">{img}</div>
+        <div style={elements.imageFrame} className="site-photo-frame aspect-[4/3] overflow-hidden rounded-(--site-radius) shadow-site">{img}</div>
       </div>
     );
   }
   return (
     <div className={cn(CONTAINER, SPACING_CLASS[site.theme.spacing])}>
       <div className="site-section-copy mx-auto flex max-w-3xl flex-col items-center text-center">{copy}</div>
-      {img ? <div style={elements.imageFrame} className="mt-12 aspect-[21/9] overflow-hidden rounded-(--site-radius)">{img}</div> : null}
+      {img ? <div style={elements.imageFrame} className="site-photo-frame mt-12 aspect-[21/9] overflow-hidden rounded-(--site-radius)">{img}</div> : null}
     </div>
   );
 }
@@ -115,7 +113,7 @@ function ImageText({ section }: { section: Section }) {
   return (
     <div className={cn("grid items-center gap-10", image && "@3xl:grid-cols-2 @3xl:gap-16")}>
       {image ? (
-        <div style={elements.imageFrame} className={cn("aspect-[4/3] overflow-hidden rounded-(--site-radius)", !left && "@3xl:order-2")}>
+        <div style={elements.imageFrame} className={cn("site-photo-frame aspect-[4/3] overflow-hidden rounded-(--site-radius)", !left && "@3xl:order-2")}>
           <img {...elements.framedImage} src={image} alt={section.props["imageAlt"] ?? ""} loading="lazy" className="size-full object-cover" />
         </div>
       ) : null}
@@ -247,19 +245,27 @@ function Contact({ section }: { section: Section }) {
     { icon: Mail, text: site.email },
     { icon: Clock, text: site.hours },
   ];
-  const fields = form?.fields ?? DEFAULT_FORM_FIELDS;
+  const fields = form?.fields ?? contactFields;
+  const design = site.theme.design?.contact;
   return (
-    <div className="grid gap-12 @3xl:grid-cols-2">
+    <div data-input-style={design?.fieldStyle ?? "outline"} className="contact-layout grid gap-12 @3xl:grid-cols-2">
       <div>
         <Heading section={section} className="mx-0 mb-8 text-left" />
         <ul className="space-y-4">
-          {details.map(({ icon: I, text }) => (
+          {details.filter(row=>row.text).map(({ icon: I, text }) => (
             <li key={text} className="flex items-start gap-3 text-site-soft">
               <I className="mt-0.5 size-5 shrink-0 text-site-primary" />
               <span>{text}</span>
             </li>
           ))}
         </ul>
+        {isBoutique(site.templateId)?<>
+          <div className="mt-6 flex flex-wrap gap-5 underline underline-offset-4">
+            {site.address?<a href={"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(site.address)}><SectionButtonContent section={section} slot="directions">Get Directions</SectionButtonContent></a>:null}
+            {site.phone?<><a href={"tel:"+site.phone}><SectionButtonContent section={section} slot="phone">Call Now</SectionButtonContent></a><a href={"https://wa.me/"+site.phone.replace(/\D/g,"")}><SectionButtonContent section={section} slot="whatsapp">WhatsApp</SectionButtonContent></a></>:null}
+          </div>
+          {site.address&&mode==="live"?<iframe sandbox="allow-scripts allow-popups" title="Café location" loading="lazy" className="mt-6 h-64 w-full" src={"https://maps.google.com/maps?output=embed&q="+encodeURIComponent(site.address)}/>:null}
+        </>:null}
       </div>
       <form onSubmit={submit} inert={editing} className="space-y-4">
         <input tabIndex={-1} autoComplete="off" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="hidden" aria-hidden="true" />
@@ -274,12 +280,12 @@ function Contact({ section }: { section: Section }) {
                 {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : (
-              <input accept={f.type==="file"?"image/jpeg,image/png,image/webp,application/pdf":undefined} required={f.required} type={f.type === "phone" ? "tel" : f.type} name={"answer-" + f.id} className={cn(fieldCls, "mt-1.5")} />
+              <input accept={f.type==="file"?"image/jpeg,image/png,image/webp,application/pdf":undefined} required={f.required} pattern={f.type === "phone" ? "(?=(?:[^0-9]*[0-9]){6})[+0-9 .\\(\\)\\-]{6,30}" : undefined} type={f.type === "phone" ? "tel" : f.type} name={"answer-" + f.id} className={cn(fieldCls, "mt-1.5")} />
             )}
           </label>
         ))}
-        <button type="submit" disabled={sent || pending} className={buttonClass(site.theme)}>
-          {pending ? "Sending…" : sent ? (form?.successMessage ?? "Thank you") : (form?.submitLabel ?? "Send message")}
+        <button type="submit" disabled={sent || pending} className={cn(buttonClass(site.theme),design?.fullButton && "w-full")}>
+          <ButtonContent icon={section.props["icon.submit"] ?? design?.actionIcon} position={section.props["icon.submit.position"] ?? design?.actionIconPosition}>{pending ? "Sending…" : sent ? (form?.successMessage ?? "Thank you") : (form?.submitLabel ?? "Send message")}</ButtonContent>
         </button>
       </form>
     </div>
@@ -451,20 +457,6 @@ function Logos({ items }: { items: Entry[] }) {
   );
 }
 
-function Gallery({ items }: { items: Entry[] }) {
-  const { editing } = useSite();
-  return (
-    <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
-      {items.filter((en) => str(en, "image")).map((en) => (
-        <figure key={en.id} {...entryAttributes(editing, en)} className="group relative aspect-square overflow-hidden rounded-(--site-radius)">
-          <img {...entryAttributes(editing, en, "image")} src={str(en, "image")} alt={str(en, "title")} loading="lazy" className="size-full object-cover transition duration-500 group-hover:scale-105" />
-          <figcaption {...entryAttributes(editing, en, "title")} className="site-tone site-tone-image absolute inset-x-0 bottom-0 bg-linear-to-t from-site-bg/80 to-site-bg/0 p-3 pt-8 text-sm font-medium text-site-fg">{str(en, "title")}</figcaption>
-        </figure>
-      ))}
-    </div>
-  );
-}
-
 function PreviewNote({ children }: { children: string }) {
   return <p className="rounded-(--site-radius) border border-dashed border-site-border p-6 text-center text-sm text-site-soft">{children}</p>;
 }
@@ -478,14 +470,16 @@ function Collection({ section, module }: { section: Section; module: ModuleDef |
   }
   const items = entriesForSection(section, site, entries, mode === "preview");
   if (items.length === 0) {
+    if(isBoutique(site.templateId)&&mode==="live") return <p>New additions coming soon.</p>;
     return mode === "preview" ? <PreviewNote>{`No published ${module.name.toLowerCase()} yet. Add some from the dashboard.`}</PreviewNote> : null;
   }
   const body =
-    section.variant === "list" ? <List items={items} />
+    (isBoutique(site.templateId) && section.variant==="menu") || section.variant==="gallery"
+      ? <BoutiqueCollection section={section} layout={section.props["galleryLayout"] ?? (isBoutique(site.templateId) ? "editorial" : "grid")} items={items} gallery={section.variant==="gallery"} limited={Boolean(section.props["limit"])}/>
+    : section.variant === "list" ? <List items={items} />
     : section.variant === "menu" ? <Menu items={items} />
     : section.variant === "people" ? <People items={items} />
     : section.variant === "logos" ? <Logos items={items} />
-    : section.variant === "gallery" ? <Gallery items={items} />
     : <Cards items={items} />;
   return (
     <>

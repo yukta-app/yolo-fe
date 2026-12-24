@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
+import { useRole } from "@/components/dash/SessionGate";
+import { ArrowUpRight, PanelTop, PanelBottom, Contact } from "lucide-react";
 
 import { PageHeader, Panel } from "@/components/dash/Shell";
 import { SiteThumb } from "@/components/dash/TemplateThumb";
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/cms/$siteSlug/")({
 function Overview() {
   const { siteSlug } = Route.useParams();
   const { state, site, pages, entries, inquiries, modules } = useSiteData(siteSlug);
+  const role = useRole();
   if (!site) return null;
   const template = state.templates.find((t) => t.id === site.templateId);
   const stats = [
@@ -36,6 +38,14 @@ function Overview() {
               </div>
             ))}
           </div>
+          {role==="Website Owner"||role==="Super Admin"?<Panel title="Website design" description="Choose a layout and customize its colors and spacing.">
+            <div className="grid gap-px bg-border sm:grid-cols-3">
+              {[{id:"header",label:"Header",icon:PanelTop},{id:"contact",label:"Contact form",icon:Contact},{id:"footer",label:"Footer",icon:PanelBottom}].map(item=>
+                <Link key={item.id} to="/cms/$siteSlug/appearance" params={{siteSlug}} hash={item.id} className="flex items-center gap-2 bg-card px-4 py-5 text-sm font-medium hover:bg-accent">
+                  <item.icon className="size-5 shrink-0 text-brand"/>{item.label}<ArrowUpRight className="ml-auto size-4 shrink-0 text-muted-foreground"/>
+                </Link>)}
+            </div>
+          </Panel>:null}
           <Panel title="Your content" description="Only the modules enabled for this website appear here.">
             <div className="grid gap-px bg-border sm:grid-cols-2">
               {modules.map((m) => {

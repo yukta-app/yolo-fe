@@ -26,8 +26,29 @@ function page(site: Website, n: number, title: string, slug: string, sections: S
   };
 }
 
+export interface SitePages {
+  about: boolean;
+  contact: boolean;
+}
+
+export function buildDefaultPages(site: Website, modules: ModuleDef[], at: string, selected: SitePages = { about: true, contact: true }): Page[] {
+  const pages = buildTemplatePages(site, modules, at);
+  const excluded = new Set<string>();
+  if (!selected.about) excluded.add("about");
+  if (!selected.contact) excluded.add("contact");
+  if (!excluded.size) return pages;
+  return pages.filter(page => !excluded.has(page.slug)).map(page => ({
+    ...page,
+    sections: page.sections.flatMap(section => {
+      if (!excluded.has(section.props["buttonHref"] ?? "")) return [section];
+      if (section.type === "cta") return [];
+      return [{ ...section, props: { ...section.props, buttonHref: "", buttonLabel: "" } }];
+    }),
+  }));
+}
+
 /** Starter pages for a new website: Home, About, one page per enabled module (up to four) and Contact. */
-export function buildDefaultPages(site: Website, modules: ModuleDef[], at: string): Page[] {
+function buildTemplatePages(site: Website, modules: ModuleDef[], at: string): Page[] {
   const starterPages = starterPageContent(site, modules);
   if (starterPages) return starterPages.map((starter, index) => page(site, index + 1, starter.title, starter.slug, starter.sections, at));
   const enabled = site.modules

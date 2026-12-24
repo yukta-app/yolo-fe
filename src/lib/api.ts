@@ -1,4 +1,10 @@
-export const API_URL = import.meta.env["VITE_API_URL"] ?? "http://localhost:4010/api";
+export const API_URL = import.meta.env.SSR
+  ? (
+      process.env["BACKEND_API_URL"] ||
+      import.meta.env["VITE_API_URL"] ||
+      "http://localhost:4010/api"
+    ).replace(/\/+$/, "")
+  : "/api";
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const res = await fetch(`${API_URL}${path}`, {

@@ -48,7 +48,7 @@ export function money(value: number): string {
 }
 
 export function buttonClass(theme: Theme): string {
-  const base = "inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold transition hover:opacity-90";
+  const base = "site-action inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold transition hover:opacity-90";
   if (theme.buttonStyle === "pill") return `${base} rounded-full bg-site-primary text-site-on-primary`;
   if (theme.buttonStyle === "outline")
     return `${base} rounded-(--site-radius) border-2 border-site-primary text-site-primary hover:bg-site-primary hover:text-site-on-primary hover:opacity-100`;
@@ -80,6 +80,7 @@ export function SiteLink({ slug, className, children, ...attributes }: {
   className?: string;
   children: ReactNode;
   style?: CSSProperties | undefined;
+  "aria-current"?: "page" | undefined;
   tabIndex?: number;
   "data-editor-id"?: string;
 }) {
@@ -103,7 +104,7 @@ export function SiteLink({ slug, className, children, ...attributes }: {
   if(v.state.hostedOrigin) return <a href={slug && slug!=="home"?"/"+encodeURIComponent(slug):"/"} className={className} {...attributes}>{children}</a>;
   if (!slug || slug === "home") {
     return (
-      <Link to="/sites/$siteSlug" params={{ siteSlug: v.site.slug }} className={className} {...attributes}>
+      <Link to="/sites/$siteSlug" params={{ siteSlug: v.site.slug }} activeOptions={{exact:true}} className={className} {...attributes}>
         {children}
       </Link>
     );

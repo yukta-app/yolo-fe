@@ -1,3 +1,7 @@
+import {photoTitleStyles, photoTitleStyle} from "@/lib/cms/gallery-layouts";
+import {MotionSelect} from "./MotionSelect";
+import {GalleryLayouts} from "./GalleryLayouts";
+import {ButtonIconPicker} from "./ButtonIconPicker";
 import { useState } from "react";
 import { Field } from "./Field";
 import { MediaPicker } from "./MediaPicker";
@@ -13,6 +17,8 @@ const SELECT = "w-full rounded-md border bg-card p-2 text-sm";
 
 export interface SectionFieldsProps {
   section: Section;
+  boutique?: boolean;
+  submitDesign?: {actionIcon?:string;actionIconPosition?:string} | undefined;
   pages: Page[];
   media: MediaFile[];
   forms: FormDef[];
@@ -113,7 +119,7 @@ export function SectionElementFields(props: SectionFieldsProps & { element: Sect
   const binding = textBinding(props, element);
   return <div className="space-y-3">
     {binding ? <ElementText field={binding} element={element} /> : null}
-    {element.kind === "button" ? <ActionFields key={section.id} {...props} /> : null}
+    {element.kind === "button" ? <><ActionFields key={section.id} {...props} /><SectionIcons {...props} slot="primary" title="Button icon"/></> : null}
     {element.kind === "image" ? <>
       <ImageFields {...props} property="image" />
       <Field label="Alternative text">
@@ -136,13 +142,59 @@ function ItemFields(props: SectionFieldsProps & { index: number }) {
   </div>;
 }
 
+function SectionIcons({section,patch,slot,title,submitDesign}:Pick<SectionFieldsProps,"section"|"patch"|"submitDesign">&{slot:string;title:string}){
+ const key="icon."+slot;
+ const defaults=slot==="submit"?submitDesign:undefined;
+ return <ButtonIconPicker title={title} icon={section.props[key] ?? (slot==="primary"?"arrow-right":defaults?.actionIcon ?? "none")} position={section.props[key+".position"] ?? (slot==="submit"?defaults?.actionIconPosition ?? "left":"right")} choose={propChange(patch,key)} place={propChange(patch,key+".position")}/>
+}
+
 export function SectionFields(props: SectionFieldsProps) {
   const { section, patch, forms, modules, pages } = props;
   const image = section.type === "hero" || section.type === "imageText";
   const fields = Object.keys(section.props).filter(key =>
-    !key.startsWith("style.") && !["formId", "formSlug", "image", "imageAlt", "backgroundImage", "source"].includes(key),
+    !["galleryLayout","galleryEntrance","photoHover","photoTitleStyle"].includes(key) && !key.startsWith("icon.") && !key.startsWith("style.") && !["formId", "formSlug", "image", "imageAlt", "backgroundImage", "source"].includes(key),
   );
   return <div className="space-y-3">
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg bg-muted/60 p-3 text-sm font-medium">
+      {section.hidden ? "Hidden from page" : "Visible on page"}
+      <Switch aria-label="Visible on page" checked={!section.hidden} onCheckedChange={visible => patch(current => ({ ...current, hidden: !visible }))} />
+    </label>
+    {fields.map(key => {
+      const label = key === "buttonHref" ? "Destination page or HTTPS URL" : key.replaceAll(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase());
+      const value = section.props[key] ?? "";
+      const change = propChange(patch, key);
+      return <Field key={key} label={label}>
+        {key === "body" || key === "subtitle" ? <Textarea rows={key === "body" ? 5 : 3} value={value} onChange={e => change(e.target.value)} />
+          : <Input list={key === "buttonHref" ? "page-links" : undefined} value={value} onChange={e => change(e.target.value)} />}
+      </Field>;
+    })}
+    {section.type==="collection" && section.variant==="gallery" && <>
+      <GalleryLayouts value={section.props["galleryLayout"] ?? (props.boutique?"editorial":"grid")} change={propChange(patch,"galleryLayout")}/>
+      <Field label="Photo title style">
+        <select className={SELECT} value={photoTitleStyle(section.props["photoTitleStyle"],Boolean(props.boutique))}
+          onChange={event=>propChange(patch,"photoTitleStyle")(event.target.value)}>
+          {photoTitleStyles.map(style=><option key={style.id} value={style.id}>{style.label}</option>)}
+        </select>
+      </Field>
+      <MotionSelect setting="galleryEntrance" value={section.props["galleryEntrance"]} change={propChange(patch,"galleryEntrance")}/>
+      <MotionSelect setting="photoHover" value={section.props["photoHover"]} change={propChange(patch,"photoHover")}/>
+    </>}
+    {section.props["buttonLabel"] !== undefined && <SectionIcons {...props} slot="primary" title="Button icon"/>}
+    {props.boutique && section.type==="hero" && pages.some(page=>page.slug==="gallery" && page.slug!==section.props["buttonHref"]) && <details><summary className="cursor-pointer text-sm">Discover Our Space icon</summary><SectionIcons {...props} slot="gallery" title="Gallery link icon"/></details>}
+    {section.type==="contact" && <details className="space-y-3"><summary className="cursor-pointer text-sm">Contact button icons</summary>
+      <SectionIcons {...props} slot="submit" title="Submit button icon"/>
+      {section.props["icon.submit"]!==undefined && <button type="button" className="text-xs underline" onClick={()=>patch(current=>{
+       const next={...current.props};
+       delete next["icon.submit"];
+       delete next["icon.submit.position"];
+       return {...current,props:next};
+      })}>Use contact form defaults</button>}
+      {props.boutique && <><SectionIcons {...props} slot="directions" title="Get Directions icon"/>
+      <SectionIcons {...props} slot="phone" title="Call Now icon"/>
+      <SectionIcons {...props} slot="whatsapp" title="WhatsApp icon"/></>}
+    </details>}
+    <details className="space-y-3 rounded-md border p-3">
+      <summary className="cursor-pointer text-sm font-medium">Layout and colors</summary>
     <Field label="Layout">
       <select aria-label="Layout" className={SELECT} value={section.variant} onChange={e => {
         const variant = e.target.value;
@@ -159,17 +211,12 @@ export function SectionFields(props: SectionFieldsProps) {
         {TONES.map(tone => <option key={tone}>{tone}</option>)}
       </select>
     </Field>
-    <label className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-      Hidden <Switch checked={section.hidden} onCheckedChange={hidden => patch(current => ({ ...current, hidden }))} />
-    </label>
+    </details>
     <details className="space-y-3 rounded-md border p-2">
       <summary className="cursor-pointer text-sm font-medium">Background and spacing</summary>
       <ImageFields {...props} property="backgroundImage" />
       <Styles section={section} patch={patch} element={{ kind: "section" }} />
     </details>
-    {fields.map(key => <Field key={key} label={key === "buttonHref" ? "Destination page or HTTPS URL" : key}>
-      <Input aria-label={key} list={key === "buttonHref" ? "page-links" : undefined} value={section.props[key] ?? ""} onChange={e => propChange(patch, key)(e.target.value)} />
-    </Field>)}
     <datalist id="page-links">{pages.map(page => <option key={page.id} value={page.slug}>{page.title}</option>)}</datalist>
     {section.type === "contact" ? <Field label="Form">
       <select aria-label="Form" className={SELECT} value={section.props["formId"] ?? forms.find(form => form.slug === section.props["formSlug"])?.id ?? ""} onChange={e => propChange(patch, "formId")(e.target.value)}>

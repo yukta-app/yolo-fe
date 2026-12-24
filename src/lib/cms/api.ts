@@ -1,3 +1,5 @@
+import { validScale } from "./theme-settings";
+import { validDesign } from "./design";
 import { apiUpload, apiGet } from "@/lib/api";
 import {createRecord,updateRecord,deleteRecord} from "./mutations";
 import { FIELD_TYPES } from "./types";
@@ -204,7 +206,8 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 function isTheme(value: unknown): value is Theme {
   if (!isRecord(value)) return false;
   const { radius, buttonStyle, spacing } = value;
-  return typeof value["primary"] === "string"
+  return validScale(value["scale"]) && validDesign(value["design"]) && (value["logoUrl"] === undefined || typeof value["logoUrl"] === "string")
+    && typeof value["primary"] === "string"
     && typeof value["secondary"] === "string"
     && typeof value["accent"] === "string"
     && typeof value["background"] === "string"
@@ -390,7 +393,7 @@ function isActivity(value: unknown): value is Activity {
     && typeof value["at"] === "string";
 }
 
-function isMediaFile(value: unknown): value is MediaFile {
+export function isMediaFile(value: unknown): value is MediaFile {
   return isRecord(value)
     && typeof value["id"] === "string"
     && typeof value["siteId"] === "string"

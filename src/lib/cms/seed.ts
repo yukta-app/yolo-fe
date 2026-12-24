@@ -1,3 +1,4 @@
+import { contactFields } from "./contact-form";
 import { buildDefaultPages, navFromPages } from "./factory";
 import { IMG } from "./images";
 import { INDUSTRIES } from "./industries";
@@ -269,9 +270,9 @@ export const SEED: CmsState = {
     { id: "q5", siteId: APEX, formId: "contact", form: "Job Application", name: "Sara Tamang", email: "sara.tamang@example.com", message: "Applying for Product Designer. Portfolio link attached.", data: { name: "Sara Tamang", email: "sara.tamang@example.com", message: "Applying for Product Designer. Portfolio link attached." }, at: "2026-12-12" },
   ],
   forms: [
-    { id: "form-gvs-contact", siteId: GVS, name: "Contact Form", slug: "contact", description: "General contact form", fields: [{id:"f1",label:"Name",type:"text",required:true,options:[]},{id:"f2",label:"Email",type:"email",required:true,options:[]},{id:"f3",label:"Message",type:"longtext",required:true,options:[]}], submitLabel:"Send message", successMessage:"Thank you, we will get back to you.", notifyEmail:"info@greenvalleyschool.example", enabled:true },
-    { id: "form-ub-contact", siteId: UB, name: "Contact Form", slug: "contact", description: "General contact form", fields: [{id:"f1",label:"Name",type:"text",required:true,options:[]},{id:"f2",label:"Email",type:"email",required:true,options:[]},{id:"f3",label:"Message",type:"longtext",required:true,options:[]}], submitLabel:"Send message", successMessage:"Thank you, we will get back to you.", notifyEmail:"hello@urbanbrew.example", enabled:true },
-    { id: "form-apex-contact", siteId: APEX, name: "Contact Form", slug: "contact", description: "General contact form", fields: [{id:"f1",label:"Name",type:"text",required:true,options:[]},{id:"f2",label:"Email",type:"email",required:true,options:[]},{id:"f3",label:"Message",type:"longtext",required:true,options:[]}], submitLabel:"Send message", successMessage:"Thank you, we will get back to you.", notifyEmail:"contact@apextech.example", enabled:true },
+    { id: "form-gvs-contact", siteId: GVS, name: "Contact Form", slug: "contact", description: "General contact form", fields: structuredClone(contactFields), submitLabel:"Send message", successMessage:"Thank you, we will get back to you.", notifyEmail:"info@greenvalleyschool.example", enabled:true },
+    { id: "form-ub-contact", siteId: UB, name: "Contact Form", slug: "contact", description: "General contact form", fields: structuredClone(contactFields), submitLabel:"Send message", successMessage:"Thank you, we will get back to you.", notifyEmail:"hello@urbanbrew.example", enabled:true },
+    { id: "form-apex-contact", siteId: APEX, name: "Contact Form", slug: "contact", description: "General contact form", fields: structuredClone(contactFields), submitLabel:"Send message", successMessage:"Thank you, we will get back to you.", notifyEmail:"contact@apextech.example", enabled:true },
   ],
   pageRevisions: [],
 };
