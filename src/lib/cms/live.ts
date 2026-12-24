@@ -1,3 +1,4 @@
+import { isDashboardHost } from "./platform-host";
 import { getRequest } from "@tanstack/react-start/server";
 import { apiGet } from "../api";
 import { createServerFn } from "@tanstack/react-start";
@@ -35,8 +36,7 @@ export const loadLiveSite = createServerFn({ method: "GET" })
 
 export async function resolveHost(url: URL) {
   const host = url.hostname.toLowerCase();
-  const platform = import.meta.env["VITE_PLATFORM_HOST"] || "yolo.app";
-  if (demoMode || [platform, "www." + platform, "localhost", "127.0.0.1", "[::1]"].includes(host)) return null;
+  if (demoMode || isDashboardHost(host, import.meta.env["VITE_PLATFORM_HOST"])) return null;
   const result = await apiGet("/public/host/" + encodeURIComponent(host));
   return result && typeof result === "object" && "slug" in result && typeof result.slug === "string" ? result.slug : "";
 }
