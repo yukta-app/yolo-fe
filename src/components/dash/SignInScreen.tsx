@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiPost, signInError } from "@/lib/api";
 
-export const SIGN_IN_TAGLINE = "One platform. Every organization.";
+export const SIGN_IN_TAGLINE = "Build and manage your websites in one place.";
 
 function SignInBrand() {
   return (
@@ -23,10 +23,15 @@ export function SignInLayout({ children }: { children: ReactNode }) {
     <main className="grid min-h-svh bg-[#fbf7ef] text-[#232a23] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="m-4 mr-0 hidden min-h-[36rem] flex-col overflow-hidden rounded-3xl bg-[#e1e8d8] bg-[radial-gradient(ellipse_at_45%_35%,#f7f0d9_0%,transparent_70%)] p-8 lg:flex xl:p-10">
         <SignInBrand />
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-8 text-center">
-          <img src="/login-illustration.webp" alt="" width={1280} height={853} loading="lazy"
-            className="h-auto w-full max-w-[34rem]" />
-          <p className="max-w-lg font-display text-4xl leading-none text-balance text-[#253a2d] xl:text-5xl">
+        <div className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
+          <img
+            src="/undraw_building-websites_k2zp.svg"
+            alt=""
+            width={876}
+            height={661}
+            className="h-auto w-full max-w-[29rem]"
+          />
+          <p className="max-w-md font-display text-4xl leading-tight text-balance text-[#253a2d] xl:text-5xl">
             {SIGN_IN_TAGLINE}
           </p>
         </div>
