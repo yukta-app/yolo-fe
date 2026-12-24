@@ -1,19 +1,13 @@
 import type { UserRole } from "@/lib/cms/types";
-import { createContext, useContext, useEffect, useState, type ReactNode, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { demoMode } from "@/lib/auth";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet } from "@/lib/api";
 import { fetchWebsites, isUser } from "@/lib/cms/api";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { SignInScreen, SignOutButton } from "./SignInScreen";
 
 const RoleContext = createContext<UserRole>("Viewer");
 export function useRole() {
   return useContext(RoleContext);
-}
-
-async function signOut() {
-  await apiPost("/session/logout", {});
-  window.location.reload();
 }
 
 export function SessionGate({ children, slug }: { children: ReactNode; slug?: string }) {
@@ -36,7 +30,7 @@ export function SessionGate({ children, slug }: { children: ReactNode; slug?: st
           setStatus("ready");
         } else if (active) setStatus("This account does not have access.");
       } catch {
-        if (active) setStatus("Sign in with an active Yolo account.");
+        if (active) setStatus("");
       }
     }
     check().catch(() => setStatus("Unable to check access."));
@@ -57,39 +51,13 @@ export function SessionGate({ children, slug }: { children: ReactNode; slug?: st
       <>
         <div className="flex items-center justify-end gap-3 border-b px-4 text-xs">
           {name}
-          <Button variant="ghost" size="sm" onClick={signOut}>
-            Sign out
-          </Button>
+          <SignOutButton />
         </div>
         <RoleContext.Provider value={role}>{children}</RoleContext.Provider>
       </>
     );
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const data = new FormData(event.currentTarget);
-    const email = data.get("email");
-    const password = data.get("password");
-    if (typeof email !== "string" || typeof password !== "string") return;
-    try {
-      await apiPost("/session/login", { email, password });
-      window.location.reload();
-    } catch {
-      setStatus("Unable to sign in. Check your email and password.");
-    }
-  }
   return (
-    <main className="mx-auto mt-24 max-w-sm rounded-xl border p-6">
-      <h1 className="mb-4 text-xl font-semibold">Yolo CMS</h1>
-      <form onSubmit={login} className="space-y-4">
-        <p role="status">{status}</p>
-        <Input type="email" name="email" placeholder="Email" autoComplete="username" required />
-        <Input type="password" name="password" placeholder="Password" autoComplete="current-password" required />
-        <Button type="submit">Sign in</Button>
-        <Button type="button" variant="ghost" onClick={signOut}>
-          Sign out
-        </Button>
-      </form>
-    </main>
+    <SignInScreen checking={status === "Checking access…"} message={status}
+      canSignOut={status === "This account does not have access."} />
   );
 }
