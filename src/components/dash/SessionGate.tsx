@@ -1,9 +1,16 @@
 import type { UserRole } from "@/lib/cms/types";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { demoMode } from "@/lib/auth";
-import { apiGet } from "@/lib/api";
-import { fetchWebsites, isUser } from "@/lib/cms/api";
-import { SignInScreen, SignOutButton } from "./SignInScreen";
+import { ApiError, apiGet } from "@/lib/api";
+import { isUser } from "@/lib/cms/api";
+import { getCmsState, syncSiteData, syncWebsites } from "@/lib/cms/store";
+import { LoadingScreen } from "@/components/LoadingScreen";
+import { Button } from "@/components/ui/button";
+import { SignInLayout, SignInScreen, SignOutButton } from "./SignInScreen";
+
+type Access =
+  | { status: "checking" | "signed-out" | "denied" | "failed" }
+  | { status: "ready"; role: UserRole; name: string };
 
 const RoleContext = createContext<UserRole>("Viewer");
 export function useRole() {
@@ -11,33 +18,39 @@ export function useRole() {
 }
 
 export function SessionGate({ children, slug }: { children: ReactNode; slug?: string }) {
-  const [status, setStatus] = useState("Checking access…");
-  const [role, setRole] = useState<UserRole>("Viewer");
-  const [name, setName] = useState("");
+  const [access, setAccess] = useState<Access>({ status: "checking" });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (demoMode) return;
     let active = true;
     async function check() {
-      try {
-        const account = await apiGet("/session");
-        if (!isUser(account)) throw new Error("Access denied");
-        const allowed =
-          account.role === "Super Admin" ||
-          (slug && (await fetchWebsites()).some((site) => site.slug === slug && account.siteIds.includes(site.id)));
-        if (active && allowed) {
-          setRole(account.role);
-          setName(account.name);
-          setStatus("ready");
-        } else if (active) setStatus("This account does not have access.");
-      } catch {
-        if (active) setStatus("");
+      const account = await apiGet("/session");
+      if (!active) return;
+      if (!isUser(account)) {
+        setAccess({ status: "signed-out" });
+        return;
       }
+      if (!slug && account.role !== "Super Admin") {
+        setAccess({ status: "denied" });
+        return;
+      }
+      await syncWebsites();
+      if (!active) return;
+      const site = slug ? getCmsState().websites.find((website) => website.slug === slug) : undefined;
+      if (account.role !== "Super Admin" && (!site || !account.siteIds.includes(site.id))) {
+        setAccess({ status: "denied" });
+        return;
+      }
+      if (site) await syncSiteData(site.id);
+      if (active) setAccess({ status: "ready", role: account.role, name: account.name });
     }
-    check().catch(() => setStatus("Unable to check access."));
+    check().catch((error: unknown) => {
+      if (active) setAccess({ status: error instanceof ApiError && error.status === 401 ? "signed-out" : "failed" });
+    });
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, attempt]);
   if (demoMode)
     return (
       <>
@@ -46,18 +59,29 @@ export function SessionGate({ children, slug }: { children: ReactNode; slug?: st
       </>
     );
 
-  if (status === "ready")
+  if (access.status === "checking") return <LoadingScreen message={slug ? "Loading your website…" : "Loading data…"} />;
+  if (access.status === "failed")
+    return (
+      <SignInLayout>
+        <p role="alert" className="mb-4 text-sm">Couldn’t load {slug ? "this website" : "the dashboard"}.</p>
+        <Button type="button" onClick={() => {
+          setAccess({ status: "checking" });
+          setAttempt(current => current + 1);
+        }}>Try again</Button>
+      </SignInLayout>
+    );
+  if (access.status === "ready")
     return (
       <>
         <div className="flex items-center justify-end gap-3 border-b px-4 text-xs">
-          {name}
+          {access.name}
           <SignOutButton />
         </div>
-        <RoleContext.Provider value={role}>{children}</RoleContext.Provider>
+        <RoleContext.Provider value={access.role}>{children}</RoleContext.Provider>
       </>
     );
   return (
-    <SignInScreen checking={status === "Checking access…"} message={status}
-      canSignOut={status === "This account does not have access."} />
+    <SignInScreen message={access.status === "denied" ? "This account does not have access." : ""}
+      canSignOut={access.status === "denied"} />
   );
 }

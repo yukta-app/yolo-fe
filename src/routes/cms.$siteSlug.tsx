@@ -126,7 +126,7 @@ function CmsLayout() {
         ) : null
       }
     >
-      {site ? null : <EmptyState title="Website not found" text="Loading your website. Check your membership if it does not appear." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} />}
+      {site ? null : <EmptyState title="Website not found" text="Check the website address or your access." action={<Button asChild><Link to="/admin/websites">Back to websites</Link></Button>} />}
       {readOnly && pathname!==base && <p className="mb-4 text-sm text-muted-foreground">Read-only access</p>}
       <fieldset className="min-w-0" disabled={readOnly}><Outlet /></fieldset>
     </DashShell>

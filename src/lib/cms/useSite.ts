@@ -1,15 +1,10 @@
-import { useEffect } from "react";
-
-import { syncSiteData, useCms } from "./store";
+import { useCms } from "./store";
 
 /** The website a dashboard screen is working on, with only that website's records. */
 export function useSiteData(siteSlug: string) {
   const state = useCms();
   const site = state.websites.find((w) => w.slug === siteSlug);
   const id = site?.id ?? "";
-  useEffect(() => {
-    if (id) syncSiteData(id);
-  }, [id]);
   return {
     state,
     site,

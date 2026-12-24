@@ -33,7 +33,7 @@ function Preview() {
       <div className="p-10">
         <EmptyState
           title="Nothing to preview"
-          text="The website is loading or has no pages to preview."
+          text="This website has no pages to preview."
           action={
             <Button asChild>
               {from === "pages"

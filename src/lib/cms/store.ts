@@ -12,8 +12,8 @@ export { buildDefaultPages, navFromPages, slugify } from "./factory";
 
 const initialState = demoMode ? SEED : emptyPublicState;
 let state: CmsState = initialState;
-let booted = false;
-const syncingSites = new Set<string>();
+let websiteSync: Promise<void> | undefined;
+const syncingSites = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -35,10 +35,9 @@ function replaceSiteRecords<T extends { id: string; siteId: string }>(current: T
   return [...current.filter((item) => item.siteId !== siteId), ...incoming];
 }
 
-function syncWebsites() {
-  if (typeof window === "undefined" || demoMode || booted) return;
-  booted = true;
-  void Promise.all([
+export async function syncWebsites() {
+  if (typeof window === "undefined" || demoMode) return;
+  websiteSync ??= Promise.all([
     fetchWebsites(),
     fetchIndustries(),
     fetchTemplates(),
@@ -55,16 +54,21 @@ function syncWebsites() {
       users: users.length > 0 ? users : state.users,
       activity: activity.length > 0 ? activity : state.activity,
     };
-    emit();
-  }).catch(() => {booted=false;});
+    return emit();
+  }).catch((error: unknown) => {
+    websiteSync = undefined;
+    throw error;
+  });
+  return websiteSync;
 }
 
-export function syncSiteData(siteId: string) {
-  if (typeof window === "undefined" || demoMode || !siteId || syncingSites.has(siteId)) return;
-  syncingSites.add(siteId);
+export async function syncSiteData(siteId: string) {
+  if (typeof window === "undefined" || demoMode || !siteId) return;
+  const currentSync = syncingSites.get(siteId);
+  if (currentSync) return currentSync;
   const originalPages = new Map(state.pages.map(page => [page.id, page]));
   const savingPages = new Set([...pendingPagePatches.keys(), ...pageWrites.keys()]);
-  void Promise.all([
+  const sync = Promise.all([
     fetchPages(siteId),
     fetchEntries(siteId),
     fetchMedia(siteId),
@@ -86,10 +90,12 @@ export function syncSiteData(siteId: string) {
       forms: forms.length > 0 ? replaceSiteRecords(state.forms, siteId, forms) : state.forms,
       pageRevisions: revisions.length > 0 ? replaceSiteRecords(state.pageRevisions, siteId, revisions) : state.pageRevisions,
     };
-    emit();
-  }).catch(() => {toast.error("Could not load the website records");}).finally(() => {
+    return emit();
+  }).finally(() => {
     syncingSites.delete(siteId);
   });
+  syncingSites.set(siteId, sync);
+  return sync;
 }
 
 /** Publish an optimistic change to dashboard subscribers. */
@@ -99,7 +105,6 @@ export function mutate(fn: (s: CmsState) => CmsState) {
 }
 
 export function useCms(): CmsState {
-  syncWebsites();
   return useSyncExternalStore(subscribe, getCmsState, () => initialState);
 }
 

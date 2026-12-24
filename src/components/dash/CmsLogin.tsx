@@ -3,8 +3,9 @@ import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { SignInLayout, SignInScreen, SignOutButton } from "./SignInScreen";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { Button } from "@/components/ui/button";
-import { apiGet } from "@/lib/api";
+import { ApiError, apiGet } from "@/lib/api";
 import { demoMode } from "@/lib/auth";
 import { fetchWebsites, isUser } from "@/lib/cms/api";
 import type { Website } from "@/lib/cms/types";
@@ -21,7 +22,7 @@ export function CmsLogin() {
     if (demoMode) return;
     let active = true;
     async function openDashboard() {
-      const account = await apiGet("/session").catch(() => null);
+      const account = await apiGet("/session");
       if (!active) return;
       if (!isUser(account)) {
         setAccess({ status: "signed-out" });
@@ -40,8 +41,8 @@ export function CmsLogin() {
         setAccess({ status: "websites", websites });
       }
     }
-    openDashboard().catch(() => {
-      if (active) setAccess({ status: "failed" });
+    openDashboard().catch((error: unknown) => {
+      if (active) setAccess({ status: error instanceof ApiError && error.status === 401 ? "signed-out" : "failed" });
     });
     return () => { active = false; };
   }, [navigate]);
@@ -82,5 +83,5 @@ export function CmsLogin() {
     </SignInLayout>
   );
 
-  return <SignInScreen checking={access.status === "checking"} />;
+  return access.status === "checking" ? <LoadingScreen message="Checking your session…" /> : <SignInScreen />;
 }

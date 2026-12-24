@@ -69,8 +69,7 @@ export function SignOutButton() {
   return <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={signOut}>Sign out</Button>;
 }
 
-export function SignInScreen({ checking = false, message, canSignOut = false }: {
-  checking?: boolean;
+export function SignInScreen({ message, canSignOut = false }: {
   message?: string;
   canSignOut?: boolean;
 }) {
@@ -80,7 +79,7 @@ export function SignInScreen({ checking = false, message, canSignOut = false }: 
   const passwordId = useId();
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (checking || busy) return;
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     const email = form.get("email");
     const password = form.get("password");
@@ -118,7 +117,7 @@ export function SignInScreen({ checking = false, message, canSignOut = false }: 
         </div>
         {error ? <p role="alert" className="text-sm text-red-800">{error}</p> : null}
         {!error && message ? <p role="status" className="text-sm text-[#586157]">{message}</p> : null}
-        <Button type="submit" disabled={checking || busy}
+        <Button type="submit" disabled={busy}
           className="h-12 w-full justify-between rounded-xl bg-[#243a2c] px-4 text-[#fff9ed] hover:bg-[#324c3b]">
           {busy ? "Signing in…" : "Sign in"}<ArrowRight aria-hidden="true" />
         </Button>
